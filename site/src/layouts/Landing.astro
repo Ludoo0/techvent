@@ -4,19 +4,54 @@ import '@fontsource-variable/fraunces/full.css';
 import '@fontsource-variable/jetbrains-mono';
 import '../styles/tokens.css';
 import '../styles/landing.css';
+// Schriften der Überschrift und des Fließtexts vorladen: verhindert den Layout-Shift beim Schriftwechsel
+import frauncesUrl from '@fontsource-variable/fraunces/files/fraunces-latin-full-normal.woff2?url';
+import interUrl from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url';
 import Snow from '../components/landing/Snow.astro';
 import { withBase } from '../lib/url';
 import { adventDayJs } from '../lib/inline';
-import { SEASON_YEAR } from '../data/days';
+import { days, daySlug, SEASON_YEAR } from '../data/days';
 
 interface Props {
 	title?: string;
 	description?: string;
 }
 const {
-	title = 'Techvent – der Tech-Adventskalender',
-	description = '24 Türchen, 24 Technologien: Jeden Tag 30 Minuten DevOps, Cloud, AI, Netzwerk, Embedded und mehr – mit Story, Erklärung und Praxis.',
+	title = 'Techvent – der Tech-Adventskalender für DevOps, Cloud & KI',
+	description = '24 Türchen, 24 Technologien: Jeden Tag 30 Minuten DevOps, Cloud, KI, Netzwerk, Embedded und mehr lernen – mit Story, Erklärung und Praxis. Kostenlos und ohne Anmeldung.',
 } = Astro.props;
+
+const home = new URL(withBase(''), Astro.site).href;
+const jsonLd = [
+	{
+		'@context': 'https://schema.org',
+		'@type': 'WebSite',
+		name: 'Techvent',
+		alternateName: 'Techvent – der Tech-Adventskalender',
+		url: home,
+		inLanguage: 'de',
+	},
+	{
+		'@context': 'https://schema.org',
+		'@type': 'Course',
+		name: 'Techvent – der Tech-Adventskalender',
+		description,
+		url: home,
+		inLanguage: 'de',
+		isAccessibleForFree: true,
+		image: new URL(withBase('og.png'), Astro.site).href,
+		license: 'https://creativecommons.org/licenses/by-sa/4.0/',
+		educationalLevel: ['Einsteiger', 'Fortgeschritten', 'Profi'],
+		teaches: ['DevOps', 'Cloud', 'AI Engineering', 'Softwareentwicklung', 'Netzwerk', 'Linux-Administration', 'Embedded/IoT', 'Security'],
+		provider: { '@type': 'Organization', name: 'Techvent', url: home },
+		hasPart: days.map((d) => ({
+			'@type': 'LearningResource',
+			name: d.title,
+			position: d.day,
+			url: new URL(withBase(`${daySlug(d.day)}/`), Astro.site).href,
+		})),
+	},
+];
 ---
 
 <!doctype html>
@@ -31,13 +66,22 @@ const {
 		<meta property="og:title" content={title} />
 		<meta property="og:description" content={description} />
 		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content="Techvent" />
+		<meta property="og:locale" content="de_DE" />
 		<meta property="og:url" content={new URL(Astro.url.pathname, Astro.site)} />
 		<meta property="og:image" content={new URL(withBase('og.png'), Astro.site)} />
 		<meta property="og:image:width" content="1200" />
 		<meta property="og:image:height" content="630" />
 		<meta name="twitter:card" content="summary_large_image" />
 		<link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+		<link rel="sitemap" href={withBase('sitemap-index.xml')} />
 		<link rel="icon" href={withBase('favicon.svg')} type="image/svg+xml" />
+		<link rel="icon" href={withBase('favicon.ico')} sizes="48x48" />
+		<link rel="icon" type="image/png" sizes="192x192" href={withBase('favicon-192.png')} />
+		<link rel="apple-touch-icon" href={withBase('apple-touch-icon.png')} />
+		<link rel="preload" href={frauncesUrl} as="font" type="font/woff2" crossorigin />
+		<link rel="preload" href={interUrl} as="font" type="font/woff2" crossorigin />
+		<script is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, '\\u003c')} />
 		<script is:inline set:html={adventDayJs(SEASON_YEAR)} />
 	</head>
 	<body>

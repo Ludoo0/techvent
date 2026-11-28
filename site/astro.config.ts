@@ -29,7 +29,12 @@ export default defineConfig({
 			locales: { root: { label: 'Deutsch', lang: 'de' } },
 			logo: { src: './src/assets/logo.svg', alt: '', replacesTitle: false },
 			favicon: '/favicon.svg',
+			// SEO: Seitentitel der Türchen + strukturierte Daten (JSON-LD)
+			routeMiddleware: './src/routeData.ts',
 			head: [
+				{ tag: 'link', attrs: { rel: 'icon', href: `${BASE_PATH.replace(/\/?$/, '/')}favicon.ico`, sizes: '48x48' } },
+				{ tag: 'link', attrs: { rel: 'icon', type: 'image/png', sizes: '192x192', href: `${BASE_PATH.replace(/\/?$/, '/')}favicon-192.png` } },
+				{ tag: 'link', attrs: { rel: 'apple-touch-icon', href: `${BASE_PATH.replace(/\/?$/, '/')}apple-touch-icon.png` } },
 				{ tag: 'meta', attrs: { property: 'og:image', content: new URL('og.png', new URL(BASE_PATH, SITE_URL)).href } },
 				{ tag: 'meta', attrs: { name: 'twitter:card', content: 'summary_large_image' } },
 				// Datum + Fortschritt vor dem ersten Zeichnen; blendet Suchtreffer gesperrter Türchen aus

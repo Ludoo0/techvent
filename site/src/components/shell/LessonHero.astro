@@ -10,7 +10,7 @@ const tv = route.entry.data.techvent;
 const area = tv ? areas[tv.area] : null;
 const meta = tv ? getDay(tv.day) : null;
 const kindLabel = { build: '🛷 Bau-Tag', nikolaus: '🎅 Nikolaus', finale: '🎁 Bescherung', normal: '' } as const;
-const pageIcons: Record<string, string> = { start: '🧰', ueber: '✨' };
+const pageIcons: Record<string, string> = { start: '🧰', ueber: '✨', '404': '🔦' };
 const icon = area?.icon ?? pageIcons[route.entry.id] ?? '📖';
 const accent = area?.color ?? '#f5c451';
 const prereqs = tv ? [...tv.prerequisites].sort((a, b) => a - b) : [];

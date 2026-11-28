@@ -86,6 +86,14 @@ Regeln:
 - ✅ Alle 24 Türchen geschrieben (`status: ready`) und an Referenzlösungen verifiziert. Alle Checks in `techvent.py` sind final (`draft=False`). Details und bewusste Abweichungen stehen in `docs/PLATFORM.md`.
 - **Suche:** Der Pagefind-Index enthält alle Türchen. `searchFilterJs` (über `head` in `astro.config.ts` auf jeder Starlight-Seite) blendet Treffer noch gesperrter Türchen per CSS (`:has`) im Browser aus, abhängig vom heutigen Datum. So ist **kein täglicher Rebuild** nötig. Eine frühere Build-Zeit-Lösung (Route-Middleware) wurde verworfen, weil Docker den Build-Schritt cached und neu geöffnete Türchen ohne Push unauffindbar blieben. Testen geht nur mit Produktions-Build (`bun run build && bunx astro preview`), im Dev-Modus ist die Suche aus.
 - **Open-Graph-Bild** `site/public/og.png` (1200×630, gerendert aus HTML mit Edge/Playwright).
+- **SEO:**
+  - `src/routeData.ts` (Starlight-Route-Middleware) setzt Türchen-Titel („Terminal & Shell – Türchen 1 | Techvent“) und JSON-LD (`LearningResource` + `BreadcrumbList`).
+  - Die Startseite (`Landing.astro`) hat JSON-LD `WebSite` + `Course` mit allen 24 Türchen.
+  - `src/pages/robots.txt.ts` verweist auf die Sitemap (`@astrojs/sitemap` über Starlight, 27 URLs).
+  - `src/content/docs/404.mdx` hat `noindex`.
+  - Favicons: SVG plus ICO und PNG (48/192/180) in `public/`.
+  - Die Startseite lädt Fraunces und Inter vor, sonst springt der Lead-Absatz beim Schriftwechsel (CLS war 0,12, jetzt 0).
+  - Lighthouse: SEO, Accessibility und Best Practices jeweils 100.
 - Offene Punkte:
   - Tag 14/15: MicroPython weder auf echtem ESP32 noch in Wokwi getestet. Tag 18: k3s auf dem Pi ungetestet. Test mit echter Hardware steht noch aus.
   - **Tag 19–21: Gemini-Weg ungetestet** (kein API-Key), nur Ollama ist verifiziert. Model-IDs aus der Doku.
