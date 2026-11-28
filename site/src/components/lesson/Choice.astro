@@ -1,0 +1,42 @@
+---
+import { Tabs } from '@astrojs/starlight/components';
+
+const kinds = {
+	ai: { title: 'Dein KI-Backend', icon: '🤖' },
+	hw: { title: 'Deine Hardware', icon: '🔌' },
+	host: { title: 'Dein Linux-Host', icon: '🐧' },
+	shell: { title: 'Deine Shell', icon: '⌨️' },
+} as const;
+
+interface Props {
+	kind: keyof typeof kinds;
+}
+const { kind } = Astro.props;
+const k = kinds[kind];
+---
+
+<div class="tv-choice">
+	<p class="label"><span aria-hidden="true">{k.icon}</span> {k.title} <span class="hint">· gilt für alle Türchen</span></p>
+	<Tabs syncKey={`tv-${kind}`}>
+		<slot />
+	</Tabs>
+</div>
+
+<style>
+	.tv-choice {
+		margin: 1.5rem 0;
+		padding: 1rem 1.2rem 1.2rem;
+		border-radius: var(--tv-radius);
+		border: 1px dashed var(--sl-color-gray-5);
+	}
+	.label {
+		margin: 0 0 0.5rem;
+		font-weight: 700;
+		font-size: var(--sl-text-sm);
+		color: var(--sl-color-white);
+	}
+	.hint {
+		font-weight: 400;
+		color: var(--sl-color-gray-3);
+	}
+</style>

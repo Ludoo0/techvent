@@ -1,0 +1,26 @@
+---
+import { TabItem } from '@astrojs/starlight/components';
+import { levels, levelTabLabel, type Level } from '../../lib/progress';
+
+interface Props {
+	kind: Level;
+}
+const { kind } = Astro.props;
+---
+
+<TabItem label={levelTabLabel(kind)}>
+	<p class="tv-level-hint">{levels[kind].hint}</p>
+	<slot />
+</TabItem>
+
+<style>
+	.tv-level-hint {
+		display: inline-block;
+		font-size: var(--sl-text-xs);
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+		color: var(--sl-color-accent);
+		margin-bottom: 0.5rem;
+	}
+</style>

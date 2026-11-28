@@ -1,0 +1,201 @@
+---
+title: Terminal & Shell
+description: Pipes, Filter und dein erstes Skript. Mit der Shell wertest du die Wunschzettel-CSV des Nordpols aus.
+techvent:
+  day: 1
+  area: admin
+  summary: Pipes, Filter und dein erstes Skript. Die Wunschzettel-CSV wird ausgewertet.
+  duration: 30
+  platformPiece: Wunschzettel-Report (notes/day-01.md)
+  options: [shell]
+  status: ready
+---
+
+import Briefing from '~/components/lesson/Briefing.astro';
+import Levels from '~/components/lesson/Levels.astro';
+import Level from '~/components/lesson/Level.astro';
+import Choice from '~/components/lesson/Choice.astro';
+import Check from '~/components/lesson/Check.astro';
+import Bonus from '~/components/lesson/Bonus.astro';
+import Portfolio from '~/components/lesson/Portfolio.astro';
+import Term from '~/components/lesson/Term.astro';
+import { TabItem, Aside, Steps } from '@astrojs/starlight/components';
+
+<Briefing from="Frida">
+Guten Morgen, Wichtel! Schön, dass du da bist. Gleich eine dringende Sache: Die Brieftauben haben über Nacht **500 Wunschzettel** gebracht, und die Rentier-Planung will bis Mittag wissen, **was** sich die Kinder wünschen und **woher** sie kommen. Die Zettel sind schon abgetippt, als `wishlist.csv`.
+
+Das letzte Mal haben wir drei Tage lang Strichlisten geführt. Ich habe gehört, du kannst das mit einer einzigen Zeile im Terminal?
+</Briefing>
+
+## 🧠 Konzept: Was ist eine Shell?
+
+Bevor es Fenster und Mausklicks gab, sprach man mit Computern über **Text**: Du tippst einen Befehl, der Computer antwortet. Dieses Prinzip ist bis heute das wichtigste Werkzeug der IT. Server haben meist gar keinen Bildschirm, Container auch nicht, und jede CI-Pipeline besteht am Ende aus Shell-Befehlen.
+
+Drei Begriffe werden oft durcheinandergeworfen:
+
+| Begriff | Was es ist | Beispiele |
+|---|---|---|
+| **Terminal** | Das Fenster, das Text anzeigt und Tastatureingaben entgegennimmt | Windows Terminal, iTerm2, GNOME Terminal |
+| **Shell** | Das Programm *im* Terminal, das deine Befehle versteht und ausführt | Bash, Zsh, PowerShell, fish |
+| **Befehl** | Ein Programm, das die Shell startet | `ls`, `grep`, `sort`, `Get-ChildItem` |
+
+### Anatomie eines Befehls
+
+```bash
+sort  -n  -r  zahlen.txt
+#│     └──┬──┘ └───┬────┘
+#│     Optionen  Argument
+#└─ Befehl (Programm)
+```
+
+<Term tip="Optionen verändern, WIE ein Befehl arbeitet. Meist beginnen sie mit - (kurz) oder -- (lang).">Optionen</Term> (auch Flags) steuern das Verhalten, Argumente sagen, *womit* gearbeitet wird. `sort -n -r` heißt: numerisch (`-n`) und rückwärts (`-r`) sortieren. Fast jeder Befehl erklärt sich selbst mit `--help` oder `man <befehl>`.
+
+### Die Superkraft: Pipes
+
+Jedes Programm hat drei Datenkanäle: <Term tip="Standard Input: hier liest ein Programm seine Eingabe, normalerweise von der Tastatur.">stdin</Term> (Eingabe), <Term tip="Standard Output: hierhin schreibt ein Programm sein Ergebnis, normalerweise auf den Bildschirm.">stdout</Term> (Ausgabe) und **stderr** (Fehlermeldungen). Die Pipe `|` verbindet die Ausgabe des einen Programms mit der Eingabe des nächsten:
+
+```text
+ wishlist.csv ──▶ [ cut ] ──▶ [ sort ] ──▶ [ uniq -c ] ──▶ [ sort -nr ] ──▶ [ head ] ──▶ 🖥️
+                Spalte 5     alphabetisch   zählen        nach Anzahl      Top 5
+                ausschneiden
+```
+
+Das ist die **Unix-Philosophie**: *Jedes Programm tut genau eine Sache gut, und Programme lassen sich kombinieren.* Statt eines riesigen „Wunschzettel-Auswerte-Programms“ steckst du fünf kleine Werkzeuge wie Lego zusammen.
+
+Mit `>` leitest du die Ausgabe in eine Datei um (überschreibt), mit `>>` hängst du an:
+
+```bash
+echo "Hallo Nordpol" > gruss.txt     # Datei neu schreiben
+echo "Noch eine Zeile" >> gruss.txt  # anhängen
+```
+
+<Aside type="tip" title="Und PowerShell?">
+PowerShell (Standard unter Windows) verfolgt dieselbe Idee, schickt durch die Pipe aber **Objekte** statt Text. `Import-Csv` liefert dir direkt Datensätze mit Spaltennamen, sodass du nicht mit `cut` nach Spaltennummern suchen musst. Beide Ansätze sind wertvoll, und beide wirst du in der Praxis treffen.
+</Aside>
+
+## 🛠️ Mission: Der Wunschzettel-Report
+
+In deiner Werkstatt (siehe [Tag 0](../../start/)) liegt die Datei schon unter `data/wishlist.csv`. Ohne Werkstatt lädst du [`wishlist.csv`](../../files/wishlist.csv) herunter und legst sie in einen Ordner `data/`. Die Spalten heißen `id, name, country, age, wish, category, nice_score`.
+
+Öffne ein Terminal in deinem Werkstatt-Ordner und wirf einen ersten Blick hinein:
+
+<Choice kind="shell">
+<TabItem label="Bash">
+Für Linux, macOS, WSL oder Git Bash unter Windows.
+
+```bash
+mkdir -p notes
+head -5 data/wishlist.csv
+```
+</TabItem>
+<TabItem label="PowerShell">
+Für Windows PowerShell 5.1 oder PowerShell 7.
+
+```powershell
+New-Item -ItemType Directory -Force notes | Out-Null
+Get-Content data/wishlist.csv -TotalCount 5
+```
+</TabItem>
+</Choice>
+
+<Levels>
+<Level kind="cookie">
+
+Wir gehen Schritt für Schritt vor. Tippe jeden Befehl selbst ab, nicht kopieren. So lernt es dein Kopf am schnellsten.
+
+<Steps>
+
+1. **Wo bin ich?** `pwd` zeigt dein aktuelles Verzeichnis, `ls` (PowerShell: `ls` geht auch) listet den Inhalt. Wechsle mit `cd` in deine Werkstatt.
+
+2. **Wie viele Zeilen hat die Datei?**
+
+   ```bash
+   wc -l data/wishlist.csv
+   ```
+
+   Das ergibt 501. Warum nicht 500? Die erste Zeile ist die Kopfzeile.
+
+3. **Nur die Wünsche anzeigen.** `cut` schneidet Spalten aus: `-d,` heißt „Trennzeichen ist das Komma“, `-f5` heißt „Feld Nummer 5“.
+
+   ```bash
+   cut -d, -f5 data/wishlist.csv | head
+   ```
+
+4. **Zählen!** Zuerst sortieren, damit gleiche Wünsche nebeneinander stehen, dann zählt `uniq -c` sie:
+
+   ```bash
+   tail -n +2 data/wishlist.csv | cut -d, -f5 | sort | uniq -c | sort -nr | head -5
+   ```
+
+   `tail -n +2` überspringt die Kopfzeile. Gewinnt das LEGO-Technic-Set?
+
+5. **Ergebnis sichern.** Schreib deinen ersten Report:
+
+   ```bash
+   echo "# Day 1 – Wishlist report" > notes/day-01.md
+   echo "## Top 5 wishes" >> notes/day-01.md
+   tail -n +2 data/wishlist.csv | cut -d, -f5 | sort | uniq -c | sort -nr | head -5 >> notes/day-01.md
+   cat notes/day-01.md
+   ```
+
+</Steps>
+
+**PowerShell-Variante für Schritt 4:**
+
+```powershell
+Import-Csv data/wishlist.csv | Group-Object wish | Sort-Object Count -Descending | Select-Object -First 5 Count, Name
+```
+
+</Level>
+<Level kind="tree">
+
+Beantworte Fridas Fragen jeweils mit **einer** Pipeline und sammle die Antworten in `notes/day-01.md`:
+
+1. Was sind die **Top 5 Wünsche**?
+2. Aus welchen **3 Ländern** kommen die meisten Zettel?
+3. Wie viele Kinder haben einen `nice_score` von **mindestens 90**? (Tipp: `awk -F, '$7 >= 90'`)
+4. Welche **Kategorie** wünschen sich Kinder **unter 8** am häufigsten?
+5. Wie viele **verschiedene** Vornamen gibt es?
+
+Danach machst du daraus ein **wiederverwendbares Skript** `scripts/wishlist-report.sh` (bzw. `.ps1`), das den kompletten Markdown-Report erzeugt:
+
+```bash
+chmod +x scripts/wishlist-report.sh
+./scripts/wishlist-report.sh data/wishlist.csv > notes/day-01.md
+```
+
+<Aside type="note" title="Hinweis">
+Die erste Zeile eines Skripts (`#!/usr/bin/env bash`) heißt **Shebang**. Sie sagt dem System, welches Programm das Skript ausführen soll. Den Dateipfad bekommst du im Skript über `$1`.
+</Aside>
+
+</Level>
+<Level kind="reindeer">
+
+Rudi traut den Brieftauben nicht. Neben der sauberen Datei gibt es [`wishlist-messy.csv`](../../files/wishlist-messy.csv), so wie die Daten wirklich ankommen.
+
+**Anforderungen an `scripts/wishlist-report.sh`:**
+
+- Optionen: `--top N` (Default 5), `--country CC` (Filter), `--format md|json`, `--help`
+- Robust gegen die Tücken der Messy-Datei: **CRLF**-Zeilenenden, **leere Zeilen**, **Felder in Anführungszeichen mit Komma**, **Whitespace** um Namen, **fehlende** `nice_score`-Werte und **doppelte** Datensätze. Der Report weist aus, wie viele Zeilen bereinigt oder verworfen wurden
+- `set -euo pipefail`, sinnvolle Exit-Codes, Fehlermeldungen auf **stderr**
+- [`shellcheck`](https://www.shellcheck.net/) ohne Warnungen
+- Ein zweites Skript in **PowerShell** mit identischer Ausgabe. Wie unterscheidet sich die Robustheit von `Import-Csv` gegenüber `cut`?
+
+**Constraint:** Nur Bordmittel (`awk`, `sed`, `sort`, …), kein Python. Wenn es weh tut, schreib in `notes/day-01.md`, *wo* die Grenze der Shell liegt und ab wann du zu einer richtigen Sprache greifen würdest. Diese Einschätzung ist im Job mindestens so wertvoll wie das Skript.
+
+</Level>
+</Levels>
+
+<Check day={1}>
+- `notes/day-01.md` existiert und enthält die Top-5-Wünsche
+- 🎄/🦌: `scripts/wishlist-report.sh` (oder `.ps1`) erzeugt den Report reproduzierbar
+- 🦌: `shellcheck scripts/*.sh` meldet nichts
+</Check>
+
+<Bonus>
+- Lerne die wichtigsten Tastenkürzel: `Strg+R` (Verlauf durchsuchen), `Tab` (Vervollständigen), `Strg+A`/`Strg+E` (Zeilenanfang/-ende)
+- Probier [`jq`](https://jqlang.org/) oder [Miller (`mlr`)](https://miller.readthedocs.io/) aus, zwei Kommandozeilen-Werkzeuge für JSON und CSV, die Profis lieben
+- Wie lange dauert deine Pipeline bei einer Million Zeilen? Erzeuge eine große Datei und miss es mit `time`
+</Bonus>
+
+<Portfolio text="Automated data analysis of CSV records using composable Unix shell pipelines (cut, sort, uniq, awk) and a robust, shellcheck-clean Bash reporting script with a PowerShell counterpart." />

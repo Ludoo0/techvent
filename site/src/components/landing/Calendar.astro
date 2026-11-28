@@ -1,0 +1,290 @@
+---
+import Door from './Door.astro';
+import { calendarOrder, getDay } from '../../data/days';
+
+const ordered = calendarOrder.map((n) => getDay(n)!);
+---
+
+<section class="section calendar-section" id="kalender" aria-labelledby="kalender-title">
+	<div class="container">
+		<div class="head">
+			<div>
+				<p class="eyebrow"><span aria-hidden="true">🕯️</span> Ein Türchen pro Tag</p>
+				<h2 class="section-title" id="kalender-title">Der Kalender</h2>
+				<p class="section-lead">Jeden Morgen öffnet sich ein neues Türchen. Dahinter: ein Briefing vom Oberwichtel, ein Konzept und eine Mission für deine Werkstatt.</p>
+			</div>
+			<label class="spoiler">
+				<input type="checkbox" id="spoiler-toggle" />
+				<span class="switch" aria-hidden="true"></span>
+				<span>Alle Türchen öffnen <small>(Spoiler)</small></span>
+			</label>
+		</div>
+
+		<div class="board">
+			<div class="grid" role="list">
+				{ordered.map((d) => <div role="listitem" class={`cell size-${d.size}`}><Door d={d} /></div>)}
+			</div>
+		</div>
+
+		<p class="legend">
+			<span><i class="dot today"></i> heute</span>
+			<span><i class="dot open"></i> offen</span>
+			<span><i class="dot done"></i> erledigt</span>
+			<span><i class="dot build"></i> Bau-Tag (Wochenende, ~45–60 Min)</span>
+		</p>
+	</div>
+	<div class="toast" role="status" aria-live="polite"></div>
+</section>
+
+<script>
+	import { doorState, formatDoorDate } from '../../lib/dates';
+	import { load, markOpened, setSpoilers, levels, PROGRESS_EVENT } from '../../lib/progress';
+
+	const doors = [...document.querySelectorAll<HTMLAnchorElement>('.door')];
+	const toggle = document.getElementById('spoiler-toggle') as HTMLInputElement;
+	const toast = document.querySelector<HTMLElement>('.calendar-section .toast')!;
+	const lockedMessages = ['Noch nicht! Geduld, Wichtel. 🧝', 'Finger weg, das ist für später! 🎁', 'Rudi bewacht dieses Türchen. 🦌', 'Frida sagt: Nein. ❄️'];
+
+	let toastTimer = 0;
+	const showToast = (msg: string) => {
+		toast.textContent = msg;
+		toast.classList.add('show');
+		clearTimeout(toastTimer);
+		toastTimer = window.setTimeout(() => toast.classList.remove('show'), 2200);
+	};
+
+	const render = () => {
+		const s = load();
+		toggle.checked = s.spoilers;
+		for (const door of doors) {
+			const day = Number(door.dataset.day);
+			let state: string = doorState(day);
+			if (state === 'locked' && s.spoilers) state = 'open';
+			door.dataset.state = state;
+			const done = s.done[day];
+			door.toggleAttribute('data-done', Boolean(done));
+			door.toggleAttribute('data-opened', Boolean(done) || s.opened.includes(day));
+			const stamp = door.querySelector<HTMLElement>('.stamp')!;
+			stamp.dataset.level = done?.level ? levels[done.level].emoji : '✓';
+
+			const title = door.dataset.title;
+			const label =
+				state === 'locked'
+					? `Türchen ${day}, gesperrt bis ${formatDoorDate(day)}`
+					: `Türchen ${day}: ${title}${done ? ', erledigt' : state === 'today' ? ', heute' : ''}`;
+			door.setAttribute('aria-label', label);
+			door.toggleAttribute('aria-disabled', state === 'locked');
+		}
+	};
+
+	for (const door of doors) {
+		door.addEventListener('click', (e) => {
+			const day = Number(door.dataset.day);
+			if (door.dataset.state === 'locked') {
+				e.preventDefault();
+				door.classList.remove('shake');
+				void door.offsetWidth;
+				door.classList.add('shake');
+				showToast(`${lockedMessages[day % lockedMessages.length]} Öffnet am ${formatDoorDate(day)}.`);
+				return;
+			}
+			if (!door.hasAttribute('data-opened')) {
+				e.preventDefault();
+				door.setAttribute('data-opened', '');
+				markOpened(day); // erster Klick öffnet die Tür, zweiter Klick führt zur Lektion
+			}
+		});
+	}
+
+	toggle.addEventListener('change', () => setSpoilers(toggle.checked));
+	window.addEventListener(PROGRESS_EVENT, render);
+	render();
+</script>
+
+<style>
+	.calendar-section {
+		position: relative;
+		padding-top: clamp(2rem, 5vw, 4rem);
+	}
+	.head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: 1.5rem;
+		margin-bottom: 2.25rem;
+	}
+	.board {
+		position: relative;
+		padding: clamp(0.75rem, 2vw, 1.5rem);
+		border-radius: 1.6rem;
+		background:
+			radial-gradient(60% 50% at 50% 0%, rgb(124 92 255 / 0.12), transparent 70%),
+			linear-gradient(180deg, rgb(19 33 74 / 0.65), rgb(11 21 48 / 0.65));
+		border: 1px solid rgb(169 184 224 / 0.14);
+		box-shadow:
+			0 40px 80px -30px rgb(0 0 0 / 0.8),
+			inset 0 1px 0 rgb(255 255 255 / 0.06);
+		backdrop-filter: blur(6px);
+	}
+	.board::before {
+		/* Lichterkette am oberen Rand */
+		content: '';
+		position: absolute;
+		inset: -0.45rem 1.5rem auto;
+		height: 0.9rem;
+		background:
+			radial-gradient(circle at 0.45rem 0.45rem, #f5c451 0.22rem, transparent 0.25rem) 0 0 / 2.6rem 0.9rem,
+			radial-gradient(circle at 1.75rem 0.45rem, #e5484d 0.22rem, transparent 0.25rem) 0 0 / 2.6rem 0.9rem;
+		filter: drop-shadow(0 0 4px rgb(245 196 81 / 0.8));
+		animation: lights 2.4s steps(2) infinite;
+	}
+	@keyframes lights {
+		50% {
+			filter: drop-shadow(0 0 7px rgb(229 72 77 / 0.9));
+			opacity: 0.8;
+		}
+	}
+	.grid {
+		display: grid;
+		grid-template-columns: repeat(6, 1fr);
+		grid-auto-rows: clamp(6.5rem, 11vw, 9.5rem);
+		grid-auto-flow: dense;
+		gap: clamp(0.5rem, 1.2vw, 0.9rem);
+	}
+	.cell {
+		display: grid;
+	}
+	.cell.size-w {
+		grid-column: span 2;
+	}
+	.cell.size-t {
+		grid-row: span 2;
+	}
+	.cell.size-l {
+		grid-column: span 2;
+		grid-row: span 2;
+	}
+	@media (max-width: 52rem) {
+		.grid {
+			grid-template-columns: repeat(4, 1fr);
+			grid-auto-rows: 7rem;
+		}
+	}
+	@media (max-width: 34rem) {
+		.grid {
+			grid-template-columns: repeat(3, 1fr);
+			grid-auto-rows: 6.2rem;
+		}
+		.cell.size-w {
+			grid-column: span 1;
+		}
+	}
+
+	.spoiler {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.65rem;
+		font-size: 0.92rem;
+		color: var(--tv-frost);
+		cursor: pointer;
+		user-select: none;
+	}
+	.spoiler small {
+		color: var(--tv-frost-dim);
+	}
+	.spoiler input {
+		position: absolute;
+		opacity: 0;
+		pointer-events: none;
+	}
+	.switch {
+		position: relative;
+		width: 2.6rem;
+		height: 1.5rem;
+		border-radius: 99px;
+		background: var(--tv-night-700);
+		border: 1px solid rgb(169 184 224 / 0.25);
+		transition: background 0.25s;
+	}
+	.switch::after {
+		content: '';
+		position: absolute;
+		top: 50%;
+		left: 0.2rem;
+		width: 1.05rem;
+		height: 1.05rem;
+		border-radius: 50%;
+		background: var(--tv-snow);
+		transform: translateY(-50%);
+		transition: transform 0.3s var(--tv-ease-spring);
+	}
+	.spoiler input:checked + .switch {
+		background: var(--tv-berry);
+	}
+	.spoiler input:checked + .switch::after {
+		transform: translate(1.05rem, -50%);
+	}
+	.spoiler input:focus-visible + .switch {
+		outline: 2px solid var(--tv-gold);
+		outline-offset: 3px;
+	}
+
+	.legend {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1.5rem;
+		margin: 1.4rem 0 0;
+		font-size: 0.85rem;
+		color: var(--tv-frost);
+	}
+	.legend span {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+	}
+	.dot {
+		width: 0.7rem;
+		height: 0.7rem;
+		border-radius: 50%;
+	}
+	.dot.today {
+		background: var(--tv-gold);
+		box-shadow: 0 0 8px var(--tv-gold);
+	}
+	.dot.open {
+		background: #2a1d0a;
+		border: 1px solid var(--tv-gold);
+	}
+	.dot.done {
+		background: var(--tv-pine);
+	}
+	.dot.build {
+		background: #1f5a49;
+		border: 1px solid #3ee6c4;
+	}
+
+	.toast {
+		position: fixed;
+		left: 50%;
+		bottom: 1.5rem;
+		z-index: 20;
+		max-width: calc(100% - 2rem);
+		padding: 0.8rem 1.2rem;
+		border-radius: 0.9rem;
+		background: rgb(19 33 74 / 0.95);
+		border: 1px solid rgb(245 196 81 / 0.4);
+		box-shadow: 0 20px 40px -10px rgb(0 0 0 / 0.7);
+		color: var(--tv-snow);
+		font-weight: 600;
+		font-size: 0.95rem;
+		transform: translate(-50%, 150%);
+		opacity: 0;
+		transition: transform 0.4s var(--tv-ease-spring), opacity 0.3s;
+		backdrop-filter: blur(8px);
+	}
+	.toast.show {
+		transform: translate(-50%, 0);
+		opacity: 1;
+	}
+</style>

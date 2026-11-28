@@ -1,0 +1,150 @@
+---
+const steps = [
+	{ icon: '🎬', title: 'Wichtel-Briefing', time: '2 Min', text: 'Oberwichtel Frida schildert das Problem des Tages. Diesmal brennt der Schlitten-Server. Morgen spinnt die Lichterkette.' },
+	{ icon: '🧠', title: 'Konzept', time: '10 Min', text: 'Was ist das, warum gibt es das, wie funktioniert es? Mit Diagrammen, Analogien und den richtigen Fachbegriffen.' },
+	{ icon: '🛠️', title: 'Mission', time: '15–20 Min', text: 'Du baust selbst: Code, Konfiguration oder Doku. Das Ergebnis landet in deiner Werkstatt, deinem eigenen Repo.' },
+];
+const lvls = [
+	{ emoji: '🍪', name: 'Plätzchen', who: 'Einsteiger', text: 'Schritt für Schritt geführt. Das Ergebnis ist garantiert und du verstehst, was du tust.' },
+	{ emoji: '🎄', name: 'Tannenbaum', who: 'Etwas Erfahrung', text: 'Ziel und Hinweise sind vorgegeben, den Weg findest du selbst.' },
+	{ emoji: '🦌', name: 'Rentier', who: 'Fortgeschritten', text: 'Nur Anforderungen und Constraints. Best Practices, Produktionsreife, Rudi ist ungeduldig.' },
+];
+---
+
+<section class="section" id="so-gehts" aria-labelledby="how-title">
+	<div class="container">
+		<p class="eyebrow"><span aria-hidden="true">⏱️</span> ~30 Minuten pro Tag</p>
+		<h2 class="section-title" id="how-title">So läuft ein Türchen ab</h2>
+
+		<ol class="steps">
+			{
+				steps.map((s, i) => (
+					<li class="step">
+						<span class="step-num">{i + 1}</span>
+						<span class="step-icon" aria-hidden="true">{s.icon}</span>
+						<h3>{s.title} <span>{s.time}</span></h3>
+						<p>{s.text}</p>
+					</li>
+				))
+			}
+		</ol>
+
+		<div class="levels-head">
+			<h3 class="sub">Drei Stufen, ein Thema</h3>
+			<p class="section-lead">Du wählst jeden Tag neu, wie tief du einsteigst. Ob Neuling oder Profi, alle lernen dasselbe Konzept.</p>
+		</div>
+		<div class="levels">
+			{
+				lvls.map((l) => (
+					<article class="level">
+						<span class="level-emoji" aria-hidden="true">{l.emoji}</span>
+						<h4>{l.name}</h4>
+						<p class="who">{l.who}</p>
+						<p>{l.text}</p>
+					</article>
+				))
+			}
+		</div>
+	</div>
+</section>
+
+<style>
+	.steps {
+		list-style: none;
+		padding: 0;
+		margin: 2.5rem 0 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+		gap: 1.2rem;
+		counter-reset: step;
+	}
+	.step {
+		position: relative;
+		padding: 1.6rem 1.5rem 1.5rem;
+		border-radius: 1.2rem;
+		background: linear-gradient(180deg, rgb(30 49 102 / 0.55), rgb(19 33 74 / 0.4));
+		border: 1px solid rgb(169 184 224 / 0.14);
+		overflow: hidden;
+	}
+	.step-num {
+		position: absolute;
+		right: 1rem;
+		top: -0.6rem;
+		font-family: var(--tv-font-display);
+		font-weight: 800;
+		font-size: 5.5rem;
+		line-height: 1;
+		color: rgb(255 255 255 / 0.04);
+	}
+	.step-icon {
+		display: grid;
+		place-items: center;
+		width: 3rem;
+		height: 3rem;
+		border-radius: 0.9rem;
+		font-size: 1.5rem;
+		background: rgb(245 196 81 / 0.1);
+		border: 1px solid rgb(245 196 81 / 0.3);
+	}
+	.step h3 {
+		margin: 1.1rem 0 0.4rem;
+		font-family: var(--tv-font-display);
+		font-weight: 700;
+		font-size: 1.35rem;
+	}
+	.step h3 span {
+		margin-left: 0.4rem;
+		font-family: var(--tv-font-body);
+		font-size: 0.78rem;
+		font-weight: 600;
+		color: var(--tv-gold);
+	}
+	.step p,
+	.level p {
+		margin: 0;
+		color: var(--tv-frost);
+		line-height: 1.6;
+	}
+	.levels-head {
+		margin-top: 4.5rem;
+	}
+	.sub {
+		margin: 0 0 0.6rem;
+		font-family: var(--tv-font-display);
+		font-weight: 700;
+		font-size: clamp(1.5rem, 3vw, 2rem);
+	}
+	.levels {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+		gap: 1.2rem;
+		margin-top: 2rem;
+	}
+	.level {
+		padding: 1.5rem;
+		border-radius: 1.2rem;
+		border: 1px solid rgb(169 184 224 / 0.14);
+		background: rgb(11 21 48 / 0.6);
+		transition: transform 0.3s var(--tv-ease-spring), border-color 0.3s;
+	}
+	.level:hover {
+		transform: translateY(-4px) rotate(-0.5deg);
+		border-color: rgb(245 196 81 / 0.4);
+	}
+	.level-emoji {
+		font-size: 2.4rem;
+	}
+	.level h4 {
+		margin: 0.6rem 0 0;
+		font-family: var(--tv-font-display);
+		font-size: 1.4rem;
+	}
+	.level .who {
+		margin: 0.1rem 0 0.6rem;
+		font-size: 0.8rem;
+		font-weight: 700;
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+		color: var(--tv-gold);
+	}
+</style>

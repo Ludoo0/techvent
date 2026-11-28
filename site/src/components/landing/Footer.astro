@@ -1,0 +1,88 @@
+---
+import { withBase } from '../../lib/url';
+import { SEASON_YEAR } from '../../data/days';
+---
+
+<footer class="footer">
+	<div class="container inner">
+		<div class="cta-card">
+			<div>
+				<h2>Bereit, Wichtel?</h2>
+				<p>Richte deine Werkstatt ein, bevor das erste Türchen aufgeht. Das dauert etwa 15 Minuten.</p>
+			</div>
+			<a class="btn btn-primary" href={withBase('start/')}><span aria-hidden="true">🧰</span> Tag 0 starten</a>
+		</div>
+
+		<div class="meta">
+			<p>
+				<strong>Techvent {SEASON_YEAR}</strong> · Inhalte unter <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de">CC BY-SA 4.0</a>, Code unter MIT
+			</p>
+			<p>🔒 Kein Tracking, keine Cookies. Dein Fortschritt bleibt in deinem Browser. <button type="button" id="reset-progress">Fortschritt zurücksetzen</button></p>
+		</div>
+	</div>
+</footer>
+
+<script>
+	import { reset } from '../../lib/progress';
+	document.getElementById('reset-progress')?.addEventListener('click', () => {
+		if (confirm('Wirklich alle erledigten Türchen zurücksetzen?')) reset();
+	});
+</script>
+
+<style>
+	.footer {
+		padding: 2rem 0 3rem;
+	}
+	.cta-card {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1.5rem;
+		padding: clamp(1.5rem, 4vw, 2.5rem);
+		border-radius: 1.6rem;
+		background:
+			radial-gradient(60% 120% at 100% 0%, rgb(245 196 81 / 0.18), transparent 60%),
+			radial-gradient(50% 100% at 0% 100%, rgb(62 230 196 / 0.12), transparent 60%),
+			var(--tv-night-800);
+		border: 1px solid rgb(245 196 81 / 0.25);
+	}
+	.cta-card h2 {
+		margin: 0;
+		font-family: var(--tv-font-display);
+		font-variation-settings: 'SOFT' 100, 'opsz' 144;
+		font-weight: 800;
+		font-size: clamp(1.8rem, 4vw, 2.6rem);
+	}
+	.cta-card p {
+		margin: 0.4rem 0 0;
+		color: var(--tv-frost);
+	}
+	.meta {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 0.5rem 2rem;
+		margin-top: 2.5rem;
+		font-size: 0.85rem;
+		color: var(--tv-frost-dim);
+	}
+	.meta p {
+		margin: 0;
+	}
+	.meta strong {
+		color: var(--tv-frost);
+	}
+	.meta a,
+	.meta button {
+		color: var(--tv-frost);
+	}
+	.meta button {
+		font: inherit;
+		background: none;
+		border: 0;
+		padding: 0;
+		text-decoration: underline;
+		cursor: pointer;
+	}
+</style>

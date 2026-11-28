@@ -1,0 +1,106 @@
+---
+// Verschneite Hügel, Tannen und die Werkstatt mit warm leuchtendem Fenster.
+const tree = (x: number, base: number, s: number, fill: string) => {
+	const w = 26 * s;
+	const h = 70 * s;
+	return `<g fill="${fill}">
+		<path d="M${x} ${base - h} L${x - w * 0.55} ${base - h * 0.55} L${x + w * 0.55} ${base - h * 0.55}Z"/>
+		<path d="M${x} ${base - h * 0.78} L${x - w * 0.8} ${base - h * 0.25} L${x + w * 0.8} ${base - h * 0.25}Z"/>
+		<path d="M${x} ${base - h * 0.5} L${x - w} ${base} L${x + w} ${base}Z"/>
+		<path d="M${x} ${base - h} L${x - w * 0.22} ${base - h * 0.78} L${x + w * 0.22} ${base - h * 0.78}Z" fill="#e8eeff" opacity="0.85"/>
+	</g>`;
+};
+
+const back = [
+	[60, 232, 0.9], [140, 222, 1.2], [205, 236, 0.8], [1130, 226, 1.1], [1210, 238, 0.85], [1290, 220, 1.3], [1370, 234, 0.9],
+]
+	.map(([x, b, s]) => tree(x, b, s, '#13214a'))
+	.join('');
+const front = [
+	[30, 300, 1.5], [110, 296, 1.1], [1250, 300, 1.4], [1340, 296, 1.7], [1420, 300, 1.2],
+]
+	.map(([x, b, s]) => tree(x, b, s, '#0b1530'))
+	.join('');
+---
+
+<div class="horizon" aria-hidden="true">
+	<svg viewBox="0 0 1440 320" preserveAspectRatio="xMidYMax slice">
+		<defs>
+			<linearGradient id="hill-back" x1="0" y1="0" x2="0" y2="1">
+				<stop offset="0" stop-color="#2a4183" />
+				<stop offset="1" stop-color="#13214a" />
+			</linearGradient>
+			<linearGradient id="hill-front" x1="0" y1="0" x2="0" y2="1">
+				<stop offset="0" stop-color="#dfe7ff" />
+				<stop offset="0.12" stop-color="#9fb2e6" />
+				<stop offset="1" stop-color="#1e3166" />
+			</linearGradient>
+			<radialGradient id="window-glow">
+				<stop offset="0" stop-color="#ffd27a" stop-opacity="0.9" />
+				<stop offset="1" stop-color="#ffd27a" stop-opacity="0" />
+			</radialGradient>
+		</defs>
+
+		<path d="M0 250 C 200 200, 360 215, 520 240 S 900 190, 1100 230 S 1360 215, 1440 235 L1440 320 L0 320Z" fill="url(#hill-back)" opacity="0.9" />
+		<Fragment set:html={back} />
+
+		<!-- Werkstatt -->
+		<g transform="translate(640 196)">
+			<circle cx="60" cy="52" r="70" fill="url(#window-glow)" class="glow" />
+			<rect x="10" y="30" width="100" height="58" fill="#13214a" />
+			<path d="M0 34 L60 -6 L120 34Z" fill="#0b1530" />
+			<path d="M-4 36 L60 -10 L124 36 L116 38 L60 0 L4 38Z" fill="#eef3ff" />
+			<rect x="82" y="-2" width="12" height="22" fill="#0b1530" />
+			<rect x="80" y="-6" width="16" height="6" fill="#eef3ff" />
+			<rect x="26" y="46" width="22" height="20" rx="2" fill="#ffd27a" class="window" />
+			<rect x="72" y="46" width="22" height="20" rx="2" fill="#ffd27a" class="window w2" />
+			<path d="M37 46v20M26 56h22M83 46v20M72 56h22" stroke="#13214a" stroke-width="2" />
+			<rect x="52" y="60" width="16" height="28" rx="2" fill="#0b1530" />
+		</g>
+
+		<path d="M0 290 C 240 250, 470 262, 720 282 S 1180 255, 1440 275 L1440 320 L0 320Z" fill="url(#hill-front)" />
+		<Fragment set:html={front} />
+	</svg>
+</div>
+
+<style>
+	.horizon {
+		position: absolute;
+		inset: auto 0 0 0;
+		height: clamp(10rem, 22vw, 20rem);
+		pointer-events: none;
+	}
+	svg {
+		width: 100%;
+		height: 100%;
+		display: block;
+	}
+	.glow {
+		animation: flicker 4s ease-in-out infinite;
+	}
+	.window {
+		animation: flicker 3.2s ease-in-out infinite;
+	}
+	.w2 {
+		animation-delay: -1.3s;
+	}
+	@keyframes flicker {
+		0%,
+		100% {
+			opacity: 1;
+		}
+		45% {
+			opacity: 0.82;
+		}
+		60% {
+			opacity: 0.95;
+		}
+	}
+	.horizon::after {
+		content: '';
+		position: absolute;
+		inset: auto 0 -1px 0;
+		height: 4rem;
+		background: linear-gradient(to bottom, transparent, #0b1530);
+	}
+</style>

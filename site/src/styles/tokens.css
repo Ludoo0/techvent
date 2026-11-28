@@ -1,0 +1,28 @@
+:root {
+	--tv-night-950: #060b1a;
+	--tv-night-900: #0b1530;
+	--tv-night-800: #13214a;
+	--tv-night-700: #1e3166;
+	--tv-night-600: #2a4183;
+	--tv-snow: #f4f7ff;
+	--tv-frost: #a9b8e0;
+	--tv-frost-dim: #7083b8;
+	--tv-gold: #f5c451;
+	--tv-gold-soft: #ffe3a1;
+	--tv-gold-deep: #c98d14;
+	--tv-pine: #2fbf8f;
+	--tv-pine-deep: #1b7f5f;
+	--tv-berry: #e5484d;
+	--tv-berry-deep: #a8262c;
+	--tv-aurora-1: #3ee6c4;
+	--tv-aurora-2: #7c5cff;
+	--tv-aurora-3: #2f8cff;
+
+	--tv-font-display: 'Fraunces Variable', 'Iowan Old Style', Georgia, serif;
+	--tv-font-body: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--tv-font-mono: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Code', monospace;
+
+	--tv-radius: 1rem;
+	--tv-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+	--tv-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}

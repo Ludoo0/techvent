@@ -1,0 +1,205 @@
+---
+import { areas } from '../../data/areas';
+
+const pieces = [
+	{ icon: '🧩', title: 'Wunschzettel-API', tech: 'Python · FastAPI · SQLite · pytest', days: [5, 7, 8], area: 'swe' },
+	{ icon: '📦', title: 'Container & Pipeline', tech: 'Docker · GitHub Actions', days: [9, 10], area: 'devops' },
+	{ icon: '☁️', title: 'Infrastruktur', tech: 'Linux · OpenTofu · Kubernetes', days: [11, 12, 18], area: 'cloud' },
+	{ icon: '🔌', title: 'Werkstatt-IoT', tech: 'ESP32 / Raspberry Pi · MQTT', days: [14, 15], area: 'embedded' },
+	{ icon: '📈', title: 'Monitoring', tech: 'Prometheus · Grafana', days: [16, 23], area: 'devops' },
+	{ icon: '🔐', title: 'Sicherheit', tech: 'Auth · Secrets · Kryptografie', days: [6, 17], area: 'security' },
+	{ icon: '🤖', title: 'KI-Assistent', tech: 'Gemini / Ollama · RAG · MCP-Agent', days: [19, 20, 21], area: 'ai' },
+	{ icon: '🗺️', title: 'Schlitten-Routing', tech: 'Graphen · Dijkstra', days: [22], area: 'cs' },
+] as const;
+
+const areaCounts = Object.entries(areas).map(([key, a]) => ({ key, ...a }));
+---
+
+<section class="section platform" aria-labelledby="platform-title">
+	<div class="container">
+		<p class="eyebrow"><span aria-hidden="true">🎁</span> Am 24. Dezember</p>
+		<h2 class="section-title" id="platform-title">Am Ende steht ein echtes Projekt</h2>
+		<p class="section-lead">
+			Die 24 Türchen bauen aufeinander auf. Jedes liefert ein Bauteil der <strong>Nordpol-Plattform</strong>. Dein Repo ist danach kein Übungsordner, sondern ein Portfolio-Projekt mit Architektur, Tests, CI/CD und Doku, auf Englisch.
+		</p>
+
+		<div class="pieces">
+			{
+				pieces.map((p) => (
+					<article class="piece" style={`--area: ${areas[p.area].color}`}>
+						<span class="p-icon" aria-hidden="true">{p.icon}</span>
+						<div>
+							<h3>{p.title}</h3>
+							<p class="tech">{p.tech}</p>
+						</div>
+						<p class="days">{p.days.map((d) => <span>{d}</span>)}</p>
+					</article>
+				))
+			}
+		</div>
+
+		<div class="repo" aria-label="Beispiel: Struktur deines Repos">
+			<div class="repo-bar"><i></i><i></i><i></i><span>your-name/techvent-werkstatt</span></div>
+			<pre><code><b>techvent-werkstatt/</b>
+├── <span class="c1">wishlist-api/</span>        FastAPI service, tests, Dockerfile
+├── <span class="c2">infra/</span>               compose, OpenTofu, Kubernetes manifests
+├── <span class="c2">.github/workflows/</span>   CI + door-check
+├── <span class="c3">firmware/</span>            ESP32 / Raspberry Pi
+├── <span class="c2">observability/</span>       Prometheus + Grafana
+├── <span class="c4">ai/</span>                  LLM client, RAG, MCP agent
+├── <span class="c5">notes/</span>               TIL notes &amp; network diagrams
+├── <span class="c5">postmortems/</span>         incident write-ups
+└── <span class="c5">docs/architecture.md</span>  the big picture</code></pre>
+		</div>
+
+		<h3 class="sub">11 Bereiche, ein Kalender</h3>
+		<ul class="areas">
+			{
+				areaCounts.map((a) => (
+					<li style={`--area: ${a.color}`}>
+						<span aria-hidden="true">{a.icon}</span> {a.label}
+					</li>
+				))
+			}
+		</ul>
+	</div>
+</section>
+
+<style>
+	.section-lead strong {
+		color: var(--tv-snow);
+	}
+	.pieces {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+		gap: 0.9rem;
+		margin-top: 2.5rem;
+	}
+	.piece {
+		display: grid;
+		grid-template-columns: auto 1fr auto;
+		align-items: center;
+		gap: 0.9rem;
+		padding: 1rem 1.1rem;
+		border-radius: 1rem;
+		background: rgb(19 33 74 / 0.5);
+		border: 1px solid rgb(169 184 224 / 0.12);
+		border-left: 3px solid var(--area);
+	}
+	.p-icon {
+		font-size: 1.5rem;
+	}
+	.piece h3 {
+		margin: 0;
+		font-size: 1rem;
+		font-weight: 700;
+	}
+	.tech {
+		margin: 0.15rem 0 0;
+		font-size: 0.8rem;
+		color: var(--tv-frost);
+	}
+	.days {
+		display: flex;
+		gap: 0.25rem;
+		margin: 0;
+	}
+	.days span {
+		display: grid;
+		place-items: center;
+		min-width: 1.6rem;
+		height: 1.6rem;
+		padding: 0 0.3rem;
+		border-radius: 0.45rem;
+		font-family: var(--tv-font-display);
+		font-weight: 800;
+		font-size: 0.8rem;
+		background: color-mix(in srgb, var(--area) 18%, transparent);
+		color: var(--area);
+	}
+
+	.repo {
+		margin-top: 2.5rem;
+		border-radius: 1.1rem;
+		overflow: hidden;
+		border: 1px solid rgb(169 184 224 / 0.16);
+		background: #070d1f;
+		box-shadow: 0 30px 60px -30px rgb(0 0 0 / 0.9);
+	}
+	.repo-bar {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+		padding: 0.7rem 1rem;
+		background: rgb(30 49 102 / 0.45);
+		border-bottom: 1px solid rgb(169 184 224 / 0.12);
+		font-family: var(--tv-font-mono);
+		font-size: 0.8rem;
+		color: var(--tv-frost);
+	}
+	.repo-bar i {
+		width: 0.7rem;
+		height: 0.7rem;
+		border-radius: 50%;
+		background: #e5484d;
+	}
+	.repo-bar i:nth-child(2) {
+		background: #f5c451;
+	}
+	.repo-bar i:nth-child(3) {
+		background: #2fbf8f;
+	}
+	.repo-bar span {
+		margin-left: 0.6rem;
+	}
+	pre {
+		margin: 0;
+		padding: 1.3rem 1.4rem;
+		overflow-x: auto;
+		font-family: var(--tv-font-mono);
+		font-size: clamp(0.75rem, 1.6vw, 0.9rem);
+		line-height: 1.75;
+		color: var(--tv-frost-dim);
+	}
+	pre b {
+		color: var(--tv-snow);
+	}
+	.c1 {
+		color: #7c9cff;
+	}
+	.c2 {
+		color: #3ee6c4;
+	}
+	.c3 {
+		color: #ff9b5e;
+	}
+	.c4 {
+		color: #c18cff;
+	}
+	.c5 {
+		color: #f5c451;
+	}
+
+	.sub {
+		margin: 4rem 0 1.2rem;
+		font-family: var(--tv-font-display);
+		font-weight: 700;
+		font-size: clamp(1.5rem, 3vw, 2rem);
+	}
+	.areas {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.6rem;
+		padding: 0;
+		margin: 0;
+		list-style: none;
+	}
+	.areas li {
+		padding: 0.5rem 0.95rem;
+		border-radius: 99px;
+		font-size: 0.92rem;
+		font-weight: 600;
+		border: 1px solid color-mix(in srgb, var(--area) 45%, transparent);
+		background: color-mix(in srgb, var(--area) 10%, transparent);
+	}
+</style>

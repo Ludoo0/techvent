@@ -1,0 +1,58 @@
+---
+title: "Sensoren & MQTT"
+description: "Das Werkstatt-Thermometer funkt seine Messwerte."
+techvent:
+  day: 15
+  area: embedded
+  summary: "Das Werkstatt-Thermometer funkt seine Messwerte."
+  duration: 30
+  platformPiece: "firmware/thermometer + MQTT-Broker"
+  prerequisites: [14, 9]
+  options: [hw]
+  status: draft
+---
+
+import Briefing from '~/components/lesson/Briefing.astro';
+import Levels from '~/components/lesson/Levels.astro';
+import Level from '~/components/lesson/Level.astro';
+import Choice from '~/components/lesson/Choice.astro';
+import Check from '~/components/lesson/Check.astro';
+import Bonus from '~/components/lesson/Bonus.astro';
+import Portfolio from '~/components/lesson/Portfolio.astro';
+import { TabItem, Aside } from '@astrojs/starlight/components';
+
+<Briefing from="Frida">
+Das Werkstatt-Thermometer funkt seine Messwerte.
+</Briefing>
+
+<Aside type="caution" title="In Arbeit">
+Dieses Türchen wird gerade noch gebaut. Die Wichtel hämmern schon. 🔨
+</Aside>
+
+## 🧠 Konzept
+
+_(folgt)_
+
+## 🛠️ Mission: firmware/thermometer + MQTT-Broker
+
+<Choice kind="hw">
+<TabItem label="ESP32">MicroPython oder Arduino. _(folgt)_</TabItem>
+<TabItem label="Raspberry Pi">Python mit gpiozero. _(folgt)_</TabItem>
+<TabItem label="Wokwi (Simulator)">Im Browser, keine Hardware nötig. _(folgt)_</TabItem>
+</Choice>
+
+<Levels>
+<Level kind="cookie">
+_(folgt)_
+</Level>
+<Level kind="tree">
+_(folgt)_
+</Level>
+<Level kind="reindeer">
+_(folgt)_
+</Level>
+</Levels>
+
+<Check day={15}>
+- _(Kriterien folgen)_
+</Check>

@@ -1,0 +1,124 @@
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html {
+	background: var(--tv-night-950);
+	color: var(--tv-snow);
+	font-family: var(--tv-font-body);
+	-webkit-font-smoothing: antialiased;
+	scroll-behavior: smooth;
+}
+
+body {
+	margin: 0;
+	min-height: 100vh;
+	background:
+		radial-gradient(80rem 40rem at 50% -10%, #1a2a5e 0%, transparent 60%),
+		linear-gradient(180deg, var(--tv-night-950) 0%, var(--tv-night-900) 45%, #0a1228 100%);
+	overflow-x: hidden;
+}
+
+.page {
+	position: relative;
+	z-index: 1;
+}
+
+a {
+	color: inherit;
+}
+
+:focus-visible {
+	outline: 2px solid var(--tv-gold);
+	outline-offset: 3px;
+	border-radius: 6px;
+}
+
+.container {
+	width: min(72rem, 100% - 2.5rem);
+	margin-inline: auto;
+}
+
+.section {
+	padding-block: clamp(4rem, 9vw, 7rem);
+}
+
+.eyebrow {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	padding: 0.35rem 0.85rem;
+	border-radius: 99px;
+	border: 1px solid rgb(245 196 81 / 0.35);
+	background: rgb(245 196 81 / 0.08);
+	color: var(--tv-gold-soft);
+	font-size: 0.8rem;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+}
+
+.section-title {
+	margin: 1rem 0 0.75rem;
+	font-family: var(--tv-font-display);
+	font-variation-settings: 'SOFT' 80, 'opsz' 144;
+	font-weight: 700;
+	font-size: clamp(2rem, 4.5vw, 3.2rem);
+	line-height: 1.05;
+	letter-spacing: -0.02em;
+}
+
+.section-lead {
+	max-width: 40rem;
+	margin: 0;
+	color: var(--tv-frost);
+	font-size: 1.1rem;
+	line-height: 1.6;
+}
+
+.btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.55rem;
+	padding: 0.95rem 1.4rem;
+	border-radius: 0.9rem;
+	font-weight: 700;
+	font-size: 1rem;
+	text-decoration: none;
+	transition: transform 0.25s var(--tv-ease-spring), box-shadow 0.25s, background 0.25s;
+}
+.btn:hover {
+	transform: translateY(-2px);
+}
+.btn-primary {
+	color: #1d1300;
+	background: linear-gradient(180deg, var(--tv-gold-soft), var(--tv-gold));
+	box-shadow:
+		0 10px 30px -8px rgb(245 196 81 / 0.6),
+		inset 0 1px 0 rgb(255 255 255 / 0.6);
+}
+.btn-primary:hover {
+	box-shadow:
+		0 16px 40px -8px rgb(245 196 81 / 0.75),
+		inset 0 1px 0 rgb(255 255 255 / 0.6);
+}
+.btn-ghost {
+	color: var(--tv-snow);
+	border: 1px solid rgb(169 184 224 / 0.3);
+	background: rgb(255 255 255 / 0.03);
+}
+.btn-ghost:hover {
+	background: rgb(255 255 255 / 0.07);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.001ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.001ms !important;
+		scroll-behavior: auto !important;
+	}
+}

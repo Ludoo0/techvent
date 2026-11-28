@@ -1,0 +1,79 @@
+---
+title: Tag 0 · Werkstatt einrichten
+description: Bevor das erste Türchen aufgeht, richtest du deine Werkstatt ein, dein eigenes Repo für alle Missionen.
+---
+
+import Briefing from '~/components/lesson/Briefing.astro';
+import { Steps, Aside, Card, CardGrid, FileTree } from '@astrojs/starlight/components';
+
+<Briefing from="Frida" title="Willkommen am Nordpol">
+Schön, dass du da bist! Bevor es losgeht, brauchst du einen eigenen Arbeitsplatz: deine **Werkstatt**. Das ist ein Git-Repository, in dem du in den nächsten 24 Tagen alles baust, was du lernst. Am Heiligabend ist daraus ein Projekt geworden, das du stolz herzeigen kannst.
+</Briefing>
+
+## Was du brauchst
+
+<CardGrid>
+	<Card title="Pflicht" icon="laptop">
+		- Einen Rechner mit Windows, macOS oder Linux
+		- Einen Code-Editor, z. B. [VS Code](https://code.visualstudio.com/)
+		- [Git](https://git-scm.com/) und einen [GitHub](https://github.com/)-Account
+		- [Python](https://www.python.org/) 3.11+ (für den Türchen-Check)
+		- ~30 Minuten am Tag ☕
+	</Card>
+	<Card title="Kommt nach und nach" icon="puzzle">
+		- Docker Desktop oder Docker Engine (ab Türchen 9)
+		- Optional: ESP32 oder Raspberry Pi (Türchen 14–15, sonst Simulator)
+		- Optional: Gemini-API-Key oder Ollama (Türchen 19–21)
+	</Card>
+</CardGrid>
+
+## Deine Werkstatt anlegen
+
+<Steps>
+
+1. Öffne das Template-Repo [**`techvent-werkstatt`**](https://github.com/Ludoo0/techvent-werkstatt) auf GitHub und klicke auf **„Use this template“ → „Create a new repository“**.
+
+2. Gib dem Repo einen Namen, z. B. `techvent-werkstatt` oder `north-pole-platform`, und mach es **öffentlich**, wenn du es später im Portfolio zeigen willst.
+
+3. Klone es auf deinen Rechner:
+
+   ```bash
+   git clone https://github.com/<dein-name>/techvent-werkstatt.git
+   cd techvent-werkstatt
+   ```
+
+4. Trag in `techvent.toml` deine Standard-Stufe ein (`cookie`, `tree` oder `reindeer`) und teste den Türchen-Check:
+
+   ```bash
+   ./techvent status        # macOS, Linux, Git Bash und PowerShell
+   ```
+
+   Du siehst 24 leere Kästchen, und das ist richtig so.
+
+5. Öffne den Ordner in deinem Editor. Fertig. Morgen geht’s los! 🎄
+
+</Steps>
+
+## Was steckt in der Werkstatt?
+
+<FileTree>
+- techvent-werkstatt/
+  - README.md Projektbeschreibung + Fortschrittskalender (aktualisiert sich automatisch)
+  - techvent.toml deine Stufe und Technik-Wahl
+  - techvent / techvent.ps1 / techvent.py der Türchen-Check
+  - data/ Beispieldaten (z. B. wishlist.csv)
+  - notes/ deine Notizen, eine pro Türchen
+  - wishlist-api/ infra/ firmware/ observability/ ai/ algorithms/ postmortems/ docs/
+  - .github/workflows/door-check.yml prüft bei jedem Push alle Türchen
+</FileTree>
+
+<Aside type="tip" title="Automatischer Fortschritt">
+Nach jedem Push prüft eine GitHub Action alle Türchen und aktualisiert den Kalender in deinem README. Hol dir die Änderung danach mit `git pull`.
+</Aside>
+
+## Die Spielregeln
+
+- **Inhalte auf Deutsch, Repo auf Englisch.** Code, Commits und READMEs schreibst du auf Englisch. So ist dein Repo international portfoliotauglich.
+- **Stufe frei wählen.** Jedes Türchen hat drei Missionen: 🍪 Plätzchen, 🎄 Tannenbaum und 🦌 Rentier. Du kannst jeden Tag neu wählen.
+- **Einen Tag verpasst?** Kein Problem. Jedes Türchen nennt, worauf es aufbaut, und für jeden Tag gibt es einen Checkpoint zum Nachziehen.
+- **Abhaken.** Am Ende jeder Lektion markierst du das Türchen als erledigt. Dein Fortschritt bleibt in deinem Browser, ohne Account und ohne Tracking.

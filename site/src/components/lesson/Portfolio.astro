@@ -1,0 +1,71 @@
+---
+interface Props {
+	text: string;
+}
+const { text } = Astro.props;
+---
+
+<figure class="tv-portfolio not-content">
+	<figcaption>💼 Portfolio-Satz <span>für Lebenslauf, LinkedIn oder Interview</span></figcaption>
+	<blockquote lang="en">{text}</blockquote>
+	<button type="button" data-copy={text}>Kopieren</button>
+</figure>
+
+<script>
+	for (const b of document.querySelectorAll<HTMLButtonElement>('.tv-portfolio button')) {
+		b.addEventListener('click', async () => {
+			await navigator.clipboard.writeText(b.dataset.copy ?? '');
+			b.textContent = 'Kopiert ✓';
+			setTimeout(() => (b.textContent = 'Kopieren'), 1600);
+		});
+	}
+</script>
+
+<style>
+	.tv-portfolio {
+		position: relative;
+		margin: 2rem 0;
+		padding: 1.2rem 1.4rem;
+		border-left: 4px solid var(--sl-color-accent);
+		border-radius: 0 var(--tv-radius) var(--tv-radius) 0;
+		background: var(--sl-color-gray-6);
+	}
+	figcaption {
+		font-size: var(--sl-text-xs);
+		font-weight: 700;
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+		color: var(--sl-color-accent);
+	}
+	figcaption span {
+		font-weight: 400;
+		text-transform: none;
+		letter-spacing: 0;
+		color: var(--sl-color-gray-3);
+	}
+	blockquote {
+		margin: 0.5rem 0 0;
+		padding-right: 5.5rem;
+		font-family: var(--tv-font-display);
+		font-style: italic;
+		font-size: var(--sl-text-lg);
+		line-height: 1.5;
+		color: var(--sl-color-white);
+	}
+	button {
+		position: absolute;
+		top: 1rem;
+		right: 1rem;
+		font: inherit;
+		font-size: var(--sl-text-xs);
+		padding: 0.35rem 0.7rem;
+		border-radius: 0.5rem;
+		border: 1px solid var(--sl-color-gray-5);
+		background: var(--sl-color-black);
+		color: var(--sl-color-gray-2);
+		cursor: pointer;
+	}
+	button:hover {
+		color: var(--sl-color-white);
+	}
+</style>

@@ -1,0 +1,165 @@
+---
+interface Props {
+	day: number;
+	cmd?: string;
+}
+const { day, cmd = `./techvent check ${day}` } = Astro.props;
+---
+
+<section class="tv-check not-content" data-day={day} aria-labelledby={`check-${day}`}>
+	<header>
+		<h2 id={`check-${day}`}>✅ Türchen-Check</h2>
+		<p>Fertig? Dann prüf dein Ergebnis in deiner Werkstatt:</p>
+	</header>
+	<div class="cmd">
+		<code>{cmd}</code>
+		<button type="button" class="copy" data-copy={cmd} aria-label="Befehl kopieren">Kopieren</button>
+	</div>
+	<div class="criteria"><slot /></div>
+	<button type="button" class="done-btn" aria-pressed="false">
+		<span class="when-open">⭐ Türchen als erledigt markieren</span>
+		<span class="when-done">🎉 Erledigt! <small>(rückgängig)</small></span>
+	</button>
+</section>
+
+<script>
+	import { activeLevel, isDone, levels, markDone, unmarkDone, load, PROGRESS_EVENT } from '../../lib/progress';
+
+	for (const el of document.querySelectorAll<HTMLElement>('.tv-check')) {
+		const day = Number(el.dataset.day);
+		const btn = el.querySelector<HTMLButtonElement>('.done-btn')!;
+		const sync = () => {
+			const done = load().done[day];
+			el.toggleAttribute('data-done', Boolean(done));
+			btn.setAttribute('aria-pressed', String(Boolean(done)));
+			const lvl = done?.level ? levels[done.level] : null;
+			btn.querySelector('.when-done')!.innerHTML = `🎉 Erledigt${lvl ? ` als ${lvl.emoji} ${lvl.label}` : ''}! <small>(rückgängig)</small>`;
+		};
+		btn.addEventListener('click', () => {
+			if (isDone(day)) unmarkDone(day);
+			else {
+				markDone(day, activeLevel());
+				btn.animate(
+					[{ transform: 'scale(1)' }, { transform: 'scale(1.06)' }, { transform: 'scale(1)' }],
+					{ duration: 400, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' },
+				);
+			}
+		});
+		window.addEventListener(PROGRESS_EVENT, sync);
+		sync();
+
+		el.querySelector<HTMLButtonElement>('.copy')?.addEventListener('click', async (e) => {
+			const b = e.currentTarget as HTMLButtonElement;
+			await navigator.clipboard.writeText(b.dataset.copy ?? '');
+			b.textContent = 'Kopiert ✓';
+			setTimeout(() => (b.textContent = 'Kopieren'), 1600);
+		});
+	}
+</script>
+
+<style>
+	.tv-check {
+		margin: 3rem 0 2rem;
+		padding: 1.5rem;
+		border-radius: calc(var(--tv-radius) * 1.25);
+		background:
+			radial-gradient(30rem 12rem at 100% 0%, color-mix(in srgb, var(--tv-pine) 16%, transparent), transparent 70%),
+			var(--sl-color-gray-6);
+		border: 1px solid color-mix(in srgb, var(--tv-pine) 35%, var(--sl-color-gray-5));
+	}
+	h2 {
+		margin: 0;
+		font-family: var(--tv-font-display);
+		font-size: var(--sl-text-h3);
+		color: var(--sl-color-white);
+	}
+	header p {
+		margin: 0.3rem 0 0.9rem;
+		color: var(--sl-color-gray-2);
+	}
+	.cmd {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		padding: 0.6rem 0.6rem 0.6rem 1rem;
+		border-radius: 0.7rem;
+		background: var(--sl-color-black);
+		border: 1px solid var(--sl-color-gray-5);
+		font-family: var(--tv-font-mono);
+	}
+	.cmd code {
+		color: var(--sl-color-accent-high);
+		overflow-x: auto;
+		white-space: nowrap;
+	}
+	.copy {
+		flex-shrink: 0;
+		font: inherit;
+		font-size: var(--sl-text-xs);
+		padding: 0.35rem 0.7rem;
+		border-radius: 0.5rem;
+		border: 1px solid var(--sl-color-gray-5);
+		background: var(--sl-color-gray-6);
+		color: var(--sl-color-gray-2);
+		cursor: pointer;
+	}
+	.copy:hover {
+		color: var(--sl-color-white);
+		border-color: var(--sl-color-gray-4);
+	}
+	.criteria {
+		margin: 1rem 0 1.25rem;
+		color: var(--sl-color-gray-2);
+	}
+	.criteria :global(ul) {
+		padding-left: 0;
+		list-style: none;
+	}
+	.criteria :global(li) {
+		position: relative;
+		padding-left: 1.6rem;
+		margin: 0.35rem 0;
+	}
+	.criteria :global(li)::before {
+		content: '☐';
+		position: absolute;
+		left: 0;
+		color: var(--tv-pine);
+	}
+	.done-btn {
+		width: 100%;
+		font: inherit;
+		font-weight: 700;
+		font-size: var(--sl-text-base);
+		padding: 0.9rem 1rem;
+		border-radius: 0.8rem;
+		border: 0;
+		cursor: pointer;
+		color: #1d1300;
+		background: linear-gradient(180deg, var(--tv-gold-soft), var(--tv-gold));
+		box-shadow: 0 6px 20px -6px color-mix(in srgb, var(--tv-gold) 70%, transparent);
+		transition: transform 0.2s var(--tv-ease-spring), box-shadow 0.2s;
+	}
+	.done-btn:hover {
+		transform: translateY(-2px);
+	}
+	.when-done {
+		display: none;
+	}
+	.tv-check[data-done] .done-btn {
+		color: white;
+		background: linear-gradient(180deg, var(--tv-pine), var(--tv-pine-deep));
+		box-shadow: 0 6px 20px -6px color-mix(in srgb, var(--tv-pine) 70%, transparent);
+	}
+	.tv-check[data-done] .when-open {
+		display: none;
+	}
+	.tv-check[data-done] .when-done {
+		display: inline;
+	}
+	.when-done :global(small) {
+		font-weight: 400;
+		opacity: 0.8;
+	}
+</style>

@@ -1,0 +1,20 @@
+---
+import { Tabs } from '@astrojs/starlight/components';
+---
+
+<section class="tv-levels" aria-label="Mission nach Schwierigkeitsstufe">
+	<p class="intro">Wähle deine Stufe – die Wahl wird für alle Türchen gemerkt und lässt sich jederzeit ändern.</p>
+	<Tabs syncKey="tv-level">
+		<slot />
+	</Tabs>
+</section>
+
+<style>
+	.tv-levels {
+		margin-top: 1.25rem;
+	}
+	.intro {
+		font-size: var(--sl-text-sm);
+		color: var(--sl-color-gray-3);
+	}
+</style>

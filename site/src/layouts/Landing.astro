@@ -1,0 +1,40 @@
+---
+import '@fontsource-variable/inter';
+import '@fontsource-variable/fraunces/full.css';
+import '@fontsource-variable/jetbrains-mono';
+import '../styles/tokens.css';
+import '../styles/landing.css';
+import Snow from '../components/landing/Snow.astro';
+import { withBase } from '../lib/url';
+
+interface Props {
+	title?: string;
+	description?: string;
+}
+const {
+	title = 'Techvent – der Tech-Adventskalender',
+	description = '24 Türchen, 24 Technologien: Jeden Tag 30 Minuten DevOps, Cloud, AI, Netzwerk, Embedded und mehr – mit Story, Erklärung und Praxis.',
+} = Astro.props;
+---
+
+<!doctype html>
+<html lang="de">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="color-scheme" content="dark" />
+		<meta name="theme-color" content="#0b1530" />
+		<title>{title}</title>
+		<meta name="description" content={description} />
+		<meta property="og:title" content={title} />
+		<meta property="og:description" content={description} />
+		<meta property="og:type" content="website" />
+		<link rel="icon" href={withBase('favicon.svg')} type="image/svg+xml" />
+	</head>
+	<body>
+		<Snow />
+		<div class="page">
+			<slot />
+		</div>
+	</body>
+</html>

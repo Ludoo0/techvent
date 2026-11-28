@@ -1,0 +1,343 @@
+---
+import logo from '../../assets/logo.svg?raw';
+import Horizon from './Horizon.astro';
+import { withBase } from '../../lib/url';
+import { SEASON_YEAR } from '../../data/days';
+---
+
+<header class="topbar container">
+	<a class="brand" href={withBase('')} aria-label="Techvent – Startseite">
+		<span class="brand-logo" set:html={logo} />
+		<span class="brand-name">Techvent</span>
+	</a>
+	<nav aria-label="Hauptnavigation">
+		<a href="#kalender">Kalender</a>
+		<a href="#so-gehts">So geht’s</a>
+		<a href={withBase('start/')}>Tag 0</a>
+		<a href={withBase('ueber/')}>Über</a>
+	</nav>
+</header>
+
+<section class="hero" aria-labelledby="hero-title">
+	<div class="sky" aria-hidden="true">
+		<div class="aurora a1"></div>
+		<div class="aurora a2"></div>
+		<div class="aurora a3"></div>
+		<div class="stars"></div>
+		<div class="moon"></div>
+	</div>
+
+	<div class="hero-content container">
+		<p class="eyebrow"><span aria-hidden="true">✨</span> Adventskalender für Tech-Neugierige · {SEASON_YEAR}</p>
+		<h1 id="hero-title">
+			<span>24 Türchen.</span>
+			<span class="gold">24 Technologien.</span>
+		</h1>
+		<p class="lead">
+			Die IT am Nordpol stammt von 1823. Wunschzettel kommen per Brieftaube, der Schlitten-Server steht unterm Schreibtisch. <strong>Du bist der neue IT-Wichtel</strong> und hast bis Heiligabend Zeit, alles zu modernisieren. Jeden Tag ~30 Minuten, von DevOps über Cloud und KI bis Embedded.
+		</p>
+		<div class="ctas">
+			<a class="btn btn-primary" id="hero-cta" href={withBase('start/')}>
+				<span aria-hidden="true">🧰</span> <span class="cta-label">Werkstatt einrichten</span>
+			</a>
+			<a class="btn btn-ghost" href="#so-gehts">Wie funktioniert’s?</a>
+		</div>
+
+		<div class="status" aria-live="polite">
+			<p class="status-text" id="hero-status">&nbsp;</p>
+			<div class="track" role="progressbar" aria-label="Erledigte Türchen" aria-valuemin="0" aria-valuemax="24" aria-valuenow="0">
+				<div class="track-fill"></div>
+				<span class="sled" aria-hidden="true">🛷</span>
+				<span class="goal" aria-hidden="true">🎁</span>
+			</div>
+		</div>
+	</div>
+
+	<Horizon />
+</section>
+
+<script>
+	import { adventDay } from '../../lib/dates';
+	import { load, PROGRESS_EVENT } from '../../lib/progress';
+	import { days, SEASON_YEAR } from '../../data/days';
+	import { withBase } from '../../lib/url';
+
+	const status = document.getElementById('hero-status')!;
+	const cta = document.getElementById('hero-cta') as HTMLAnchorElement;
+	const track = document.querySelector<HTMLElement>('.hero .track')!;
+
+	const render = () => {
+		const a = adventDay();
+		const done = Object.keys(load().done).length;
+		const pct = done / days.length;
+		track.style.setProperty('--p', String(pct));
+		track.setAttribute('aria-valuenow', String(done));
+
+		let text = '';
+		if (a < 1) {
+			const n = 1 - a;
+			text = n === 1 ? '❄️ Morgen öffnet sich das erste Türchen!' : `❄️ Noch <b>${n} Tage</b> bis zum ersten Türchen – Zeit, die Werkstatt einzurichten.`;
+		} else if (a <= 24) {
+			text = `🕯️ Heute ist <b>Türchen ${a}</b> offen · <b>${done}/24</b> erledigt`;
+			cta.href = withBase(`tag/${String(a).padStart(2, '0')}/`);
+			cta.querySelector('.cta-label')!.textContent = `Türchen ${a} öffnen`;
+			cta.firstElementChild!.textContent = '🎄';
+		} else {
+			text = `🎁 Frohe Weihnachten ${SEASON_YEAR}! Alle Türchen sind offen · <b>${done}/24</b> erledigt`;
+			cta.href = '#kalender';
+			cta.querySelector('.cta-label')!.textContent = 'Zum Kalender';
+		}
+		status.innerHTML = text;
+	};
+	render();
+	window.addEventListener(PROGRESS_EVENT, render);
+</script>
+
+<style>
+	.topbar {
+		position: relative;
+		z-index: 3;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding-block: 1.25rem;
+	}
+	.brand {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.55rem;
+		text-decoration: none;
+	}
+	.brand-logo :global(svg) {
+		width: 1.9rem;
+		height: 1.9rem;
+		filter: drop-shadow(0 0 10px rgb(245 196 81 / 0.55));
+	}
+	.brand-name {
+		font-family: var(--tv-font-display);
+		font-variation-settings: 'SOFT' 100, 'opsz' 72;
+		font-weight: 750;
+		font-size: 1.45rem;
+		letter-spacing: -0.01em;
+	}
+	nav {
+		display: flex;
+		gap: clamp(0.75rem, 2.5vw, 2rem);
+		font-size: 0.95rem;
+		font-weight: 500;
+	}
+	nav a {
+		color: var(--tv-frost);
+		text-decoration: none;
+		transition: color 0.2s;
+	}
+	nav a:hover {
+		color: var(--tv-snow);
+	}
+
+	.hero {
+		position: relative;
+		margin-top: -5rem;
+		padding-top: clamp(9rem, 16vw, 12rem);
+		padding-bottom: clamp(9rem, 16vw, 13rem);
+		overflow: hidden;
+		isolation: isolate;
+	}
+	.sky {
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+	}
+	.aurora {
+		position: absolute;
+		border-radius: 50%;
+		filter: blur(70px);
+		opacity: 0.45;
+		mix-blend-mode: screen;
+		animation: drift 26s ease-in-out infinite alternate;
+	}
+	.a1 {
+		width: 55vw;
+		height: 22vw;
+		left: -5vw;
+		top: 6%;
+		background: var(--tv-aurora-1);
+		opacity: 0.22;
+		transform: rotate(-12deg);
+	}
+	.a2 {
+		width: 50vw;
+		height: 20vw;
+		right: -8vw;
+		top: 2%;
+		background: var(--tv-aurora-2);
+		opacity: 0.3;
+		animation-duration: 32s;
+		animation-delay: -8s;
+	}
+	.a3 {
+		width: 40vw;
+		height: 16vw;
+		left: 30vw;
+		top: 22%;
+		background: var(--tv-aurora-3);
+		opacity: 0.2;
+		animation-duration: 22s;
+		animation-delay: -4s;
+	}
+	@keyframes drift {
+		0% {
+			transform: translate3d(0, 0, 0) rotate(-10deg) scale(1);
+		}
+		50% {
+			transform: translate3d(4vw, 2vw, 0) rotate(-4deg) scale(1.1);
+		}
+		100% {
+			transform: translate3d(-3vw, -1vw, 0) rotate(-14deg) scale(0.95);
+		}
+	}
+	.stars {
+		position: absolute;
+		inset: 0;
+		background-image:
+			radial-gradient(1.2px 1.2px at 12% 18%, #fff 50%, transparent 51%),
+			radial-gradient(1px 1px at 27% 8%, #fff 50%, transparent 51%),
+			radial-gradient(1.4px 1.4px at 44% 26%, #fff 50%, transparent 51%),
+			radial-gradient(1px 1px at 63% 12%, #fff 50%, transparent 51%),
+			radial-gradient(1.6px 1.6px at 78% 30%, #ffe3a1 50%, transparent 51%),
+			radial-gradient(1px 1px at 88% 9%, #fff 50%, transparent 51%),
+			radial-gradient(1.2px 1.2px at 6% 42%, #fff 50%, transparent 51%),
+			radial-gradient(1px 1px at 35% 48%, #fff 50%, transparent 51%),
+			radial-gradient(1.3px 1.3px at 55% 40%, #fff 50%, transparent 51%),
+			radial-gradient(1px 1px at 93% 46%, #fff 50%, transparent 51%),
+			radial-gradient(1px 1px at 20% 60%, #fff 50%, transparent 51%),
+			radial-gradient(1.2px 1.2px at 72% 55%, #fff 50%, transparent 51%);
+		opacity: 0.8;
+		animation: twinkle 6s ease-in-out infinite alternate;
+	}
+	@keyframes twinkle {
+		to {
+			opacity: 0.45;
+		}
+	}
+	.moon {
+		position: absolute;
+		top: 14%;
+		right: 12%;
+		width: clamp(3rem, 6vw, 5rem);
+		aspect-ratio: 1;
+		border-radius: 50%;
+		background: radial-gradient(circle at 35% 35%, #fffaf0, #ffe3a1 60%, #e9c063);
+		box-shadow:
+			0 0 40px 10px rgb(255 227 161 / 0.25),
+			0 0 120px 40px rgb(255 227 161 / 0.1);
+	}
+
+	.hero-content {
+		position: relative;
+		text-align: center;
+		display: grid;
+		justify-items: center;
+	}
+	h1 {
+		margin: 1.4rem 0 1.2rem;
+		font-family: var(--tv-font-display);
+		font-variation-settings: 'SOFT' 100, 'opsz' 144;
+		font-weight: 800;
+		font-size: clamp(3rem, 9vw, 6.6rem);
+		line-height: 0.95;
+		letter-spacing: -0.035em;
+		display: grid;
+	}
+	.gold {
+		background: linear-gradient(100deg, #fff4d6 0%, var(--tv-gold) 40%, #ffb347 70%, var(--tv-gold-soft) 100%);
+		background-size: 200% 100%;
+		-webkit-background-clip: text;
+		background-clip: text;
+		color: transparent;
+		filter: drop-shadow(0 4px 30px rgb(245 196 81 / 0.35));
+		animation: shimmer 8s ease-in-out infinite alternate;
+	}
+	@keyframes shimmer {
+		to {
+			background-position: 100% 0;
+		}
+	}
+	.lead {
+		max-width: 44rem;
+		margin: 0;
+		color: var(--tv-frost);
+		font-size: clamp(1.05rem, 1.6vw, 1.22rem);
+		line-height: 1.65;
+	}
+	.lead strong {
+		color: var(--tv-snow);
+	}
+	.ctas {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 0.9rem;
+		margin-top: 2.2rem;
+	}
+
+	.status {
+		width: min(32rem, 100%);
+		padding-inline: 1rem;
+		margin-top: 2.8rem;
+	}
+	.status-text {
+		margin: 0 0 1rem;
+		color: var(--tv-frost);
+		font-size: 0.98rem;
+	}
+	.status-text :global(b) {
+		color: var(--tv-gold-soft);
+	}
+	.track {
+		--p: 0;
+		position: relative;
+		height: 4px;
+		border-radius: 99px;
+		background: repeating-linear-gradient(90deg, rgb(169 184 224 / 0.35) 0 6px, transparent 6px 12px);
+	}
+	.track-fill {
+		position: absolute;
+		inset: 0 auto 0 0;
+		width: calc(var(--p) * 100%);
+		border-radius: inherit;
+		background: linear-gradient(90deg, var(--tv-pine), var(--tv-gold));
+		box-shadow: 0 0 12px rgb(245 196 81 / 0.6);
+		transition: width 1s var(--tv-ease-out);
+	}
+	.sled {
+		position: absolute;
+		top: 50%;
+		left: calc(var(--p) * 100%);
+		transform: translate(-50%, -62%) scaleX(-1);
+		font-size: 1.6rem;
+		transition: left 1s var(--tv-ease-out);
+		filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.4));
+	}
+	.goal {
+		position: absolute;
+		right: -0.4rem;
+		top: 50%;
+		transform: translate(50%, -55%);
+		font-size: 1.3rem;
+	}
+
+	@media (max-width: 40rem) {
+		nav a:not([href$='start/']) {
+			display: none;
+		}
+		.moon {
+			top: 4.5rem;
+			right: 8%;
+			width: 2.4rem;
+		}
+		.eyebrow {
+			font-size: 0.72rem;
+		}
+	}
+</style>
