@@ -3,6 +3,7 @@ import logo from '../../assets/logo.svg?raw';
 import Horizon from './Horizon.astro';
 import { withBase } from '../../lib/url';
 import { SEASON_YEAR } from '../../data/days';
+import { heroJs } from '../../lib/inline';
 ---
 
 <header class="topbar container">
@@ -51,6 +52,7 @@ import { SEASON_YEAR } from '../../data/days';
 				<span class="goal" aria-hidden="true">🎁</span>
 			</div>
 		</div>
+		<script is:inline set:html={heroJs(SEASON_YEAR, withBase(''))} />
 	</div>
 
 	<Horizon />

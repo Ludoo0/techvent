@@ -1,7 +1,8 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
-import { days, daySlug, pad, weekLabels, weekOf } from './src/data/days';
+import { days, daySlug, pad, weekLabels, weekOf, SEASON_YEAR } from './src/data/days';
+import { adventDayJs, searchFilterJs } from './src/lib/inline';
 
 const SITE_URL = process.env.SITE_URL ?? 'http://localhost:4321';
 const BASE_PATH = process.env.BASE_PATH ?? '/';
@@ -26,10 +27,11 @@ export default defineConfig({
 			locales: { root: { label: 'Deutsch', lang: 'de' } },
 			logo: { src: './src/assets/logo.svg', alt: '', replacesTitle: false },
 			favicon: '/favicon.svg',
-			routeMiddleware: './src/routeData.ts',
 			head: [
 				{ tag: 'meta', attrs: { property: 'og:image', content: new URL('og.png', new URL(BASE_PATH, SITE_URL)).href } },
 				{ tag: 'meta', attrs: { name: 'twitter:card', content: 'summary_large_image' } },
+				// Datum + Fortschritt vor dem ersten Zeichnen; blendet Suchtreffer gesperrter Türchen aus
+				{ tag: 'script', content: adventDayJs(SEASON_YEAR) + searchFilterJs },
 			],
 			social: [{ icon: 'github', label: 'Werkstatt-Template auf GitHub', href: 'https://github.com/Ludoo0/techvent-werkstatt' }],
 			customCss: [

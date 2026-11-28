@@ -1,6 +1,7 @@
 ---
 import Door from './Door.astro';
 import { calendarOrder, getDay } from '../../data/days';
+import { calendarJs } from '../../lib/inline';
 
 const ordered = calendarOrder.map((n) => getDay(n)!);
 ---
@@ -19,6 +20,7 @@ const ordered = calendarOrder.map((n) => getDay(n)!);
 			<div class="grid" role="list">
 				{ordered.map((d) => <div role="listitem" class={`cell size-${d.size}`}><Door d={d} /></div>)}
 			</div>
+			<script is:inline set:html={calendarJs} />
 		</div>
 
 		<p class="legend">

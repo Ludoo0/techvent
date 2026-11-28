@@ -6,6 +6,8 @@ import '../styles/tokens.css';
 import '../styles/landing.css';
 import Snow from '../components/landing/Snow.astro';
 import { withBase } from '../lib/url';
+import { adventDayJs } from '../lib/inline';
+import { SEASON_YEAR } from '../data/days';
 
 interface Props {
 	title?: string;
@@ -36,6 +38,7 @@ const {
 		<meta name="twitter:card" content="summary_large_image" />
 		<link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
 		<link rel="icon" href={withBase('favicon.svg')} type="image/svg+xml" />
+		<script is:inline set:html={adventDayJs(SEASON_YEAR)} />
 	</head>
 	<body>
 		<Snow />
