@@ -67,6 +67,7 @@ Regeln:
 - `.github/workflows/door-check.yml` prüft bei jedem Push alle Türchen und schreibt den Kalender zwischen `<!-- techvent:progress:start/end -->` ins README (Commit durch den Actions-Bot). Im Template-Repo selbst wird er übersprungen (`is_template`).
 - Tag 6: Die Codewörter stehen nur als Hashes im Checker. Die Rätseldateien liegen in `site/public/files/nikolaus/nikolaus.zip`.
 - Testen: Werkstatt in einen Scratch-Ordner kopieren, Beispiellösung anlegen, `python techvent.py check N --level reindeer`.
+- End-to-End am 28.11.2026 mit einem Repo aus dem Template getestet: Der Door-Check läuft schon beim Initial-Commit, erkennt erledigte Türchen, der Bot committet den README-Kalender, und `[skip ci]` verhindert Schleifen. Bot-Commits (Autor endet auf `[bot]`) zählen nicht für `min_commits` und `conventional_commits`.
 
 ## Stand (28.11.2026)
 
@@ -78,7 +79,7 @@ Regeln:
   - **Tag 19–21: Gemini-Weg ungetestet** (kein API-Key), nur Ollama ist verifiziert. Model-IDs aus der Doku.
   - Nicht ausgeführt: Trivy (Tag 9), Alertmanager (16), JWT/Rate-Limit-Teile (17 🦌), Calico/Ingress (18 🦌), MCP Inspector/Claude-Desktop-Anbindung (21), `gh release create` und `gitleaks-action` (24).
   - `httpx`-Deprecation-Warnung im TestClient (Tag 8 sagt: ignorieren).
-  - Checkpoints („Stand nach Tag X“) aus CONCEPT.md sind noch nicht gebaut.
+  - Checkpoints („Stand nach Tag X“) sind für die Beta **bewusst weggelassen** (Entscheidung des Owners). Für die öffentliche Version: eigenes Repo bzw. Downloads, Basis sind die Referenzlösungen. Niemals ins Werkstatt-Template.
   - Lizenzen: Inhalte CC BY-SA 4.0 (`LICENSE-CONTENT.md`), Code MIT.
 
 ## Fallstricke (Windows-Umgebung)
