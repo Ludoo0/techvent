@@ -1,0 +1,350 @@
+{
+  "description": "North Pole sleigh corridors. Distances in km (detours included, never shorter than the great-circle distance).",
+  "nodes": [
+    {
+      "id": "north-pole",
+      "name": "Nordpol",
+      "lat": 90.0,
+      "lon": 0.0
+    },
+    {
+      "id": "rovaniemi",
+      "name": "Rovaniemi",
+      "lat": 66.5,
+      "lon": 25.73
+    },
+    {
+      "id": "tromso",
+      "name": "Tromsø",
+      "lat": 69.65,
+      "lon": 18.96
+    },
+    {
+      "id": "reykjavik",
+      "name": "Reykjavík",
+      "lat": 64.15,
+      "lon": -21.94
+    },
+    {
+      "id": "oslo",
+      "name": "Oslo",
+      "lat": 59.91,
+      "lon": 10.75
+    },
+    {
+      "id": "stockholm",
+      "name": "Stockholm",
+      "lat": 59.33,
+      "lon": 18.07
+    },
+    {
+      "id": "helsinki",
+      "name": "Helsinki",
+      "lat": 60.17,
+      "lon": 24.94
+    },
+    {
+      "id": "copenhagen",
+      "name": "Kopenhagen",
+      "lat": 55.68,
+      "lon": 12.57
+    },
+    {
+      "id": "edinburgh",
+      "name": "Edinburgh",
+      "lat": 55.95,
+      "lon": -3.19
+    },
+    {
+      "id": "dublin",
+      "name": "Dublin",
+      "lat": 53.35,
+      "lon": -6.26
+    },
+    {
+      "id": "london",
+      "name": "London",
+      "lat": 51.51,
+      "lon": -0.13
+    },
+    {
+      "id": "amsterdam",
+      "name": "Amsterdam",
+      "lat": 52.37,
+      "lon": 4.9
+    },
+    {
+      "id": "hamburg",
+      "name": "Hamburg",
+      "lat": 53.55,
+      "lon": 9.99
+    },
+    {
+      "id": "bremen",
+      "name": "Bremen",
+      "lat": 53.08,
+      "lon": 8.8
+    },
+    {
+      "id": "berlin",
+      "name": "Berlin",
+      "lat": 52.52,
+      "lon": 13.4
+    },
+    {
+      "id": "warsaw",
+      "name": "Warschau",
+      "lat": 52.23,
+      "lon": 21.01
+    },
+    {
+      "id": "prague",
+      "name": "Prag",
+      "lat": 50.08,
+      "lon": 14.44
+    },
+    {
+      "id": "paris",
+      "name": "Paris",
+      "lat": 48.86,
+      "lon": 2.35
+    },
+    {
+      "id": "zurich",
+      "name": "Zürich",
+      "lat": 47.37,
+      "lon": 8.54
+    },
+    {
+      "id": "vienna",
+      "name": "Wien",
+      "lat": 48.21,
+      "lon": 16.37
+    },
+    {
+      "id": "rome",
+      "name": "Rom",
+      "lat": 41.9,
+      "lon": 12.5
+    },
+    {
+      "id": "madrid",
+      "name": "Madrid",
+      "lat": 40.42,
+      "lon": -3.7
+    },
+    {
+      "id": "lisbon",
+      "name": "Lissabon",
+      "lat": 38.72,
+      "lon": -9.14
+    }
+  ],
+  "edges": [
+    {
+      "from": "north-pole",
+      "to": "rovaniemi",
+      "km": 2744
+    },
+    {
+      "from": "north-pole",
+      "to": "tromso",
+      "km": 2490
+    },
+    {
+      "from": "north-pole",
+      "to": "reykjavik",
+      "km": 3593
+    },
+    {
+      "from": "rovaniemi",
+      "to": "tromso",
+      "km": 494
+    },
+    {
+      "from": "rovaniemi",
+      "to": "helsinki",
+      "km": 741
+    },
+    {
+      "from": "rovaniemi",
+      "to": "stockholm",
+      "km": 1018
+    },
+    {
+      "from": "tromso",
+      "to": "oslo",
+      "km": 1264
+    },
+    {
+      "from": "tromso",
+      "to": "reykjavik",
+      "km": 2399
+    },
+    {
+      "from": "reykjavik",
+      "to": "edinburgh",
+      "km": 1512
+    },
+    {
+      "from": "reykjavik",
+      "to": "dublin",
+      "km": 1794
+    },
+    {
+      "from": "helsinki",
+      "to": "stockholm",
+      "km": 416
+    },
+    {
+      "from": "helsinki",
+      "to": "warsaw",
+      "km": 1007
+    },
+    {
+      "from": "stockholm",
+      "to": "oslo",
+      "km": 438
+    },
+    {
+      "from": "stockholm",
+      "to": "copenhagen",
+      "km": 548
+    },
+    {
+      "from": "oslo",
+      "to": "copenhagen",
+      "km": 507
+    },
+    {
+      "from": "oslo",
+      "to": "edinburgh",
+      "km": 1118
+    },
+    {
+      "from": "copenhagen",
+      "to": "hamburg",
+      "km": 304
+    },
+    {
+      "from": "copenhagen",
+      "to": "berlin",
+      "km": 392
+    },
+    {
+      "from": "edinburgh",
+      "to": "london",
+      "km": 560
+    },
+    {
+      "from": "edinburgh",
+      "to": "dublin",
+      "km": 368
+    },
+    {
+      "from": "dublin",
+      "to": "london",
+      "km": 510
+    },
+    {
+      "from": "london",
+      "to": "amsterdam",
+      "km": 376
+    },
+    {
+      "from": "london",
+      "to": "paris",
+      "km": 361
+    },
+    {
+      "from": "amsterdam",
+      "to": "bremen",
+      "km": 288
+    },
+    {
+      "from": "amsterdam",
+      "to": "paris",
+      "km": 473
+    },
+    {
+      "from": "hamburg",
+      "to": "bremen",
+      "km": 100
+    },
+    {
+      "from": "hamburg",
+      "to": "berlin",
+      "km": 268
+    },
+    {
+      "from": "bremen",
+      "to": "berlin",
+      "km": 347
+    },
+    {
+      "from": "bremen",
+      "to": "zurich",
+      "km": 731
+    },
+    {
+      "from": "berlin",
+      "to": "warsaw",
+      "km": 544
+    },
+    {
+      "from": "berlin",
+      "to": "prague",
+      "km": 295
+    },
+    {
+      "from": "warsaw",
+      "to": "prague",
+      "km": 595
+    },
+    {
+      "from": "prague",
+      "to": "vienna",
+      "km": 264
+    },
+    {
+      "from": "vienna",
+      "to": "zurich",
+      "km": 652
+    },
+    {
+      "from": "vienna",
+      "to": "rome",
+      "km": 880
+    },
+    {
+      "from": "zurich",
+      "to": "paris",
+      "km": 513
+    },
+    {
+      "from": "zurich",
+      "to": "rome",
+      "km": 821
+    },
+    {
+      "from": "paris",
+      "to": "madrid",
+      "km": 1158
+    },
+    {
+      "from": "madrid",
+      "to": "lisbon",
+      "km": 529
+    },
+    {
+      "from": "rome",
+      "to": "madrid",
+      "km": 1706
+    },
+    {
+      "from": "lisbon",
+      "to": "dublin",
+      "km": 2299
+    }
+  ]
+}

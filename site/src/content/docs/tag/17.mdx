@@ -1,54 +1,259 @@
 ---
-title: "Auth & OWASP"
-description: "Krampus klopft an: Die API wird abgesichert."
+title: Auth & OWASP
+description: Authentifizierung, Autorisierung, Secrets und die OWASP Top 10. Krampus löscht Wünsche, und du verriegelst die wishlist-api mit einem API-Key, ohne ein einziges Geheimnis ins Repo zu schreiben.
 techvent:
   day: 17
   area: security
   summary: "Krampus klopft an: Die API wird abgesichert."
   duration: 30
-  platformPiece: "Authentifizierung + Secrets-Handling"
-  prerequisites: [5, 8]
-  options: []
-  status: draft
+  platformPiece: API-Key-Schutz, .env.example und OWASP-Checkliste
+  prerequisites: [6, 8, 9]
+  status: ready
 ---
 
 import Briefing from '~/components/lesson/Briefing.astro';
 import Levels from '~/components/lesson/Levels.astro';
 import Level from '~/components/lesson/Level.astro';
-import Choice from '~/components/lesson/Choice.astro';
 import Check from '~/components/lesson/Check.astro';
 import Bonus from '~/components/lesson/Bonus.astro';
 import Portfolio from '~/components/lesson/Portfolio.astro';
-import { TabItem, Aside } from '@astrojs/starlight/components';
+import Term from '~/components/lesson/Term.astro';
+import { Aside, Steps } from '@astrojs/starlight/components';
 
 <Briefing from="Krampus">
-Krampus klopft an: Die API wird abgesichert.
+Grüß dich, kleiner Wichtel. Ich habe mir eure hübsche API angesehen. `GET /wishes`, `POST /wishes`, `DELETE /wishes/42` … Jeder darf alles. Ohne Passwort, ohne Schlüssel, ohne Frage.
+
+Heute Nacht habe ich zum Spaß ein paar Wünsche gelöscht. Morgen vielleicht alle. Oder ich trage überall „Kohle“ ein. Hehehe. Ihr merkt es ja erst, wenn die Geschenke fehlen. Viel Glück beim Abschließen. Ich warte schon. 😈
 </Briefing>
 
-<Aside type="caution" title="In Arbeit">
-Dieses Türchen wird gerade noch gebaut. Die Wichtel hämmern schon. 🔨
-</Aside>
+## 🧠 Konzept: Wer darf was?
 
-## 🧠 Konzept
+### Authentifizierung und Autorisierung
 
-_(folgt)_
+| Begriff | Frage | Beispiel Nordpol |
+|---|---|---|
+| **Authentifizierung** (AuthN) | *Wer bist du?* | Der Wichtel zeigt seinen Werkstattausweis |
+| **Autorisierung** (AuthZ) | *Was darfst du?* | Nur der Weihnachtsmann darf Wünsche auf „approved“ setzen |
 
-## 🛠️ Mission: Authentifizierung + Secrets-Handling
+Erst wird geprüft, **wer** anfragt, dann, **ob** er das darf. Fehlt das eine, nützt das andere nichts. Die HTTP-Statuscodes spiegeln das: `401 Unauthorized` heißt eigentlich *„nicht authentifiziert“*, `403 Forbidden` heißt *„authentifiziert, aber nicht berechtigt“*.
 
+### Drei gängige Verfahren
 
+| Verfahren | Wie | Gut für |
+|---|---|---|
+| **API-Key** | Ein geheimer Schlüssel im Header, z. B. `X-API-Key` | Maschinen und Skripte, einfache Dienste |
+| **Session-Cookie** | Login, danach merkt sich der Server die Sitzung | Klassische Websites |
+| <Term tip="JSON Web Token: drei Base64-Teile (Header.Payload.Signatur). Der Server prüft nur die Signatur und muss sich keine Sitzung merken.">JWT</Term> | Signiertes Token mit Ablaufzeit und Rollen | APIs mit vielen Nutzern, verteilte Systeme |
+
+Ein JWT ist übrigens **signiert, nicht verschlüsselt**. Jeder kann den Inhalt lesen (probier mal [jwt.io](https://jwt.io)), aber niemand kann ihn unbemerkt ändern. Erinnerst du dich an die Signaturen aus [Türchen 6](../06/)? Genau das Prinzip.
+
+### Secrets gehören nicht in den Code
+
+Ein Schlüssel, der einmal in Git committet wurde, ist **für immer** in der Historie, auch wenn du die Datei später löschst. Bots durchsuchen öffentliche Repos rund um die Uhr nach solchen Schlüsseln. Die Regeln:
+
+- Secrets kommen aus **Umgebungsvariablen** oder einem Secret-Store, nie aus dem Quellcode
+- `.env` steht in der `.gitignore`. Ins Repo kommt nur eine `.env.example` mit Platzhaltern
+- Ein geleakter Schlüssel wird **sofort ausgetauscht** (rotiert). Löschen aus der Historie reicht nicht
+- Vergleiche Geheimnisse mit `secrets.compare_digest`, nicht mit `==`. Ein normaler Vergleich bricht beim ersten falschen Zeichen ab, und an der Antwortzeit lässt sich messen, wie viele Zeichen schon stimmen (<Term tip="Ein Angriff, der aus der Dauer einer Operation auf geheime Daten schließt.">Timing-Angriff</Term>)
+
+### Die OWASP Top 10
+
+Das [Open Worldwide Application Security Project](https://owasp.org/Top10/2025/) sammelt die häufigsten Sicherheitsrisiken von Webanwendungen. Die aktuelle Liste von 2025:
+
+| Nr. | Risiko | Am Nordpol |
+|---|---|---|
+| A01 | Broken Access Control | Krampus darf Wünsche löschen 👈 *heute* |
+| A02 | Security Misconfiguration | Grafana mit Standardpasswort im Internet |
+| A03 | Software Supply Chain Failures | Veraltete Pakete mit bekannten Lücken |
+| A04 | Cryptographic Failures | Passwörter als einfacher SHA-256-Hash ([Türchen 6](../06/)) |
+| A05 | Injection | SQL-Injection ([Türchen 7](../07/)) |
+| A06 | Insecure Design | Kein Limit, wie viele Wünsche ein Kind anlegen darf |
+| A07 | Authentication Failures | Schwache oder fehlende Logins 👈 *heute* |
+| A08 | Software or Data Integrity Failures | Ungeprüfte Updates oder Artefakte |
+| A09 | Security Logging & Alerting Failures | Niemand merkt den Angriff ([Türchen 16](../16/)) |
+| A10 | Mishandling of Exceptional Conditions | Ein Fehler, der versehentlich alles freigibt |
+
+Gute Nachricht: Einige davon hast du schon behoben, ohne es zu wissen.
+
+## 🛠️ Mission: Krampus aussperren
+
+Die Regel für die wishlist-api: **Lesen darf jeder, Schreiben nur mit Schlüssel.** `POST`, `DELETE` und `PATCH` verlangen den Header `X-API-Key`, dessen Wert aus der Umgebungsvariable `WISHLIST_API_KEY` kommt.
 
 <Levels>
 <Level kind="cookie">
-_(folgt)_
+
+<Steps>
+
+1. **Spiel Krampus.** Starte deine API ohne Änderungen und lösch einen Wunsch, einfach so:
+
+   ```bash
+   curl -i -X DELETE http://localhost:8000/wishes/1
+   ```
+
+   `204 No Content`. Erschreckend einfach, oder?
+
+2. **Das Schloss.** Lege `wishlist-api/app/security.py` an:
+
+   ```python title="wishlist-api/app/security.py"
+   import os
+   import secrets
+
+   from fastapi import HTTPException, Security, status
+   from fastapi.security import APIKeyHeader
+
+   api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
+
+
+   def require_api_key(api_key: str | None = Security(api_key_header)) -> None:
+       """Protects write endpoints. The expected key comes from the environment, never from the code."""
+       expected = os.getenv("WISHLIST_API_KEY")
+       if not expected:
+           # Fail closed: without a configured key nobody may write.
+           raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "API key not configured")
+       if api_key is None or not secrets.compare_digest(api_key, expected):
+           raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or missing API key")
+   ```
+
+   Beachte das **Fail-closed**-Prinzip: Ist kein Schlüssel konfiguriert, darf niemand schreiben. Die bequeme Alternative („kein Schlüssel = keine Prüfung“) wäre genau die Sorte Fehler, die OWASP unter A10 führt.
+
+3. **Das Schloss an die Türen.** In `app/main.py` schützt du die drei schreibenden Endpunkte:
+
+   ```python title="wishlist-api/app/main.py"
+   from app.security import require_api_key
+
+   WRITE = [Depends(require_api_key)]
+
+   @app.post("/wishes", status_code=201, dependencies=WRITE)
+   # …
+   @app.delete("/wishes/{wish_id}", status_code=204, dependencies=WRITE)
+   # …
+   @app.patch("/wishes/{wish_id}/status", dependencies=WRITE)  # falls du ihn an Türchen 8 gebaut hast
+   ```
+
+   Öffne http://localhost:8000/docs: Oben rechts gibt es jetzt einen **Authorize**-Knopf.
+
+4. **Einen Schlüssel erzeugen und ablegen.** Ein guter Schlüssel ist lang und zufällig:
+
+   ```bash
+   python -c "import secrets; print(secrets.token_urlsafe(32))"
+   ```
+
+   Lege im Repo-Root eine `.env` an (die ist durch die `.gitignore` geschützt, prüf es mit `git status`) und daneben eine `.env.example`, die ins Repo darf:
+
+   ```text title=".env.example"
+   # Copy to .env and fill in a real value:
+   #   python -c "import secrets; print(secrets.token_urlsafe(32))"
+   WISHLIST_API_KEY=change-me
+   ```
+
+   Lokal setzt du den Schlüssel für uvicorn als Umgebungsvariable (`export WISHLIST_API_KEY=…` bzw. in PowerShell `$env:WISHLIST_API_KEY = "…"`). Docker Compose liest die `.env` automatisch, du musst ihn nur an den Container weiterreichen:
+
+   ```yaml title="compose.yml"
+   services:
+     api:
+       # … wie bisher …
+       environment:
+         WISHLIST_DB: /data/wishlist.db
+         WISHLIST_API_KEY: ${WISHLIST_API_KEY:?set WISHLIST_API_KEY in .env}
+   ```
+
+   Das `:?` bricht `docker compose up` mit einer klaren Meldung ab, wenn der Schlüssel fehlt.
+
+5. **Krampus versucht es nochmal.**
+
+   ```bash
+   curl -i -X DELETE http://localhost:8000/wishes/1                          # 401
+   curl -i -X DELETE http://localhost:8000/wishes/1 -H "X-API-Key: falsch"   # 401
+   curl -i -X DELETE http://localhost:8000/wishes/1 -H "X-API-Key: DEIN-KEY" # 204
+   curl -i http://localhost:8000/wishes                                      # 200, lesen bleibt offen
+   ```
+
+6. **Die Tests anpassen.** Deine Tests von Türchen 8 schreiben ohne Schlüssel und schlagen jetzt fehl, so soll es sein. In `tests/conftest.py` bekommt der Test-Client einen Schlüssel mit:
+
+   ```python title="wishlist-api/tests/conftest.py"
+   TEST_KEY = "test-key-for-the-workshop"
+
+
+   @pytest.fixture
+   def client(db_path, monkeypatch):
+       def override_get_db():
+           ...  # unverändert
+
+       monkeypatch.setenv("WISHLIST_API_KEY", TEST_KEY)
+       app.dependency_overrides[get_db] = override_get_db
+       with TestClient(app, headers={"X-API-Key": TEST_KEY}) as c:
+           yield c
+       app.dependency_overrides.clear()
+   ```
+
+   Und Krampus bekommt eigene Tests, `tests/test_security.py`:
+
+   ```python title="wishlist-api/tests/test_security.py"
+   import pytest
+
+   NEW_WISH = {"name": "Krampus", "country": "AT", "age": 9, "wish": "coal", "category": "other"}
+
+
+   def test_read_endpoints_stay_open(client):
+       client.headers.pop("X-API-Key")
+       assert client.get("/wishes").status_code == 200
+
+
+   @pytest.mark.parametrize("headers", [{}, {"X-API-Key": "wrong"}])
+   def test_delete_needs_a_valid_key(client, headers):
+       client.headers.pop("X-API-Key")
+       assert client.delete("/wishes/1", headers=headers).status_code == 401
+
+
+   def test_without_configured_key_nobody_writes(client, monkeypatch):
+       monkeypatch.delenv("WISHLIST_API_KEY")
+       assert client.post("/wishes", json=NEW_WISH).status_code == 503
+   ```
+
+   `python -m pytest` muss komplett grün sein.
+
+7. **OWASP-Check.** Geh in `notes/day-17.md` die zehn Punkte A01 bis A10 durch und schreib zu jedem einen Satz: Betrifft das die wishlist-api? Was hast du schon dagegen getan, was fehlt noch?
+
+</Steps>
+
 </Level>
 <Level kind="tree">
-_(folgt)_
+
+Sichere die API ab und beweise es:
+
+1. **API-Key-Schutz** für `POST`, `DELETE` und `PATCH` per FastAPI-Dependency (`fastapi.security.APIKeyHeader`). Lesende Endpunkte bleiben offen. Der Schlüssel kommt aus `WISHLIST_API_KEY`. Anforderungen: zeitkonstanter Vergleich, **fail closed** (kein Schlüssel konfiguriert = keiner darf schreiben, Status `503`), fehlender oder falscher Schlüssel = `401`.
+2. **Secrets-Hygiene:** `.env.example` im Repo, `.env` ignoriert, Compose reicht den Schlüssel als Umgebungsvariable weiter und bricht ab, wenn er fehlt. Durchsuche deine Git-Historie mit `git log -p` nach versehentlich committeten Geheimnissen.
+3. **Tests:** Jeder schreibende Endpunkt × (kein Schlüssel, falscher Schlüssel) ergibt `401`, das geht elegant mit zwei gestapelten `@pytest.mark.parametrize`. Dazu ein Test für den Fail-closed-Fall. Die bestehenden Tests laufen mit Schlüssel weiter.
+4. **OWASP-Bewertung** in `notes/day-17.md`: A01 bis A10, jeweils betroffen ja oder nein, bestehende Maßnahme, offene Lücke. Welche drei Lücken würdest du als Nächstes schließen?
+
 </Level>
 <Level kind="reindeer">
-_(folgt)_
+
+Ein API-Key für alle reicht Rudi nicht. Es gibt **Wichtel** und den **Weihnachtsmann**, und die dürfen Unterschiedliches:
+
+- **OAuth2 Password Flow mit JWT:** `POST /token` gibt für Benutzername und Passwort ein JWT (`PyJWT`, HS256, Ablauf nach 15 Minuten) zurück. Passwörter liegen nur als **argon2**-Hash vor (`pwdlib[argon2]`), der JWT-Signaturschlüssel kommt aus der Umgebung
+- **Rollen:** `elf` darf Wünsche anlegen, nur `santa` darf den Status ändern und löschen (`403` für Wichtel). Der API-Key aus der 🎄-Stufe bleibt für Maschinen erhalten
+- **Rate-Limiting** für `POST /token` (Brute-Force-Schutz), z. B. 5 Versuche pro Minute und IP, mit `429` und `Retry-After`
+- **Security-Header** per Middleware (`X-Content-Type-Options`, `Content-Security-Policy` für die Docs-Seite bewusst gewählt), CORS nur für explizit erlaubte Origins
+- **Supply Chain:** `pip-audit -r requirements.txt` und `bandit -r app` laufen sauber und als zusätzlicher Job in deiner CI von Türchen 10
+- Tests für alle Rollen, abgelaufene Tokens, manipulierte Tokens (Signatur ändern → `401`) und das Rate-Limit
+- In `notes/day-17.md`: Bedrohungsmodell der API (Wer greift an, was ist wertvoll, welcher Angriffsweg?) und die OWASP-Bewertung A01 bis A10
+
 </Level>
 </Levels>
 
 <Check day={17}>
-- _(Kriterien folgen)_
+- Schreibende Endpunkte prüfen den Header `X-API-Key` mit `secrets.compare_digest`
+- `.env.example` enthält `WISHLIST_API_KEY` (die echte `.env` ist nicht im Repo)
+- `notes/day-17.md` bewertet die OWASP Top 10 (A01 bis A10)
+- 🎄/🦌: Tests prüfen den Statuscode `401` und laufen grün
+- 🦌: Die API nutzt JWT und argon2-Hashes
 </Check>
+
+<Bonus>
+- Lass [gitleaks](https://github.com/gitleaks/gitleaks) über dein Repo laufen: `docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest detect --source /repo`
+- Aktiviere auf GitHub **Secret Scanning** und **Dependabot** für deine Werkstatt (*Settings → Security*)
+- Spiele mit [OWASP Juice Shop](https://owasp.org/www-project-juice-shop/) eine absichtlich unsichere Webanwendung durch und finde möglichst viele Lücken
+</Bonus>
+
+<Portfolio text="Secured a REST API against the OWASP Top 10: API-key and JWT authentication with role-based authorisation, argon2 password hashing, fail-closed configuration, secrets management via environment variables and automated dependency and static security scans in CI." />

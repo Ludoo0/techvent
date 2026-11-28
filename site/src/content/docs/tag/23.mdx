@@ -1,54 +1,232 @@
 ---
 title: "Incident Response"
-description: "Der Schlitten-Server brennt! Debuggen und Postmortem schreiben."
+description: Der Schlitten-Server ist down, einen Tag vor Heiligabend. Du übernimmst das Kommando, findest die Ursachen in Logs, Containern und Metriken und schreibst ein Postmortem ohne Schuldzuweisung.
 techvent:
   day: 23
   area: ops
   summary: "Der Schlitten-Server brennt! Debuggen und Postmortem schreiben."
   duration: 30
-  platformPiece: "postmortems/2026-12-23-sleigh-outage.md"
-  prerequisites: [16]
+  platformPiece: "Postmortem (postmortems/2026-12-23-sleigh-outage.md)"
+  prerequisites: [9, 16]
   options: []
-  status: draft
+  status: ready
 ---
 
 import Briefing from '~/components/lesson/Briefing.astro';
 import Levels from '~/components/lesson/Levels.astro';
 import Level from '~/components/lesson/Level.astro';
-import Choice from '~/components/lesson/Choice.astro';
 import Check from '~/components/lesson/Check.astro';
 import Bonus from '~/components/lesson/Bonus.astro';
 import Portfolio from '~/components/lesson/Portfolio.astro';
-import { TabItem, Aside } from '@astrojs/starlight/components';
+import Term from '~/components/lesson/Term.astro';
+import { Aside, Steps } from '@astrojs/starlight/components';
 
 <Briefing from="Rudi">
-Der Schlitten-Server brennt! Debuggen und Postmortem schreiben.
+WICHTEL! ALARM! 🚨 Die Wunschtafel ist leer, überall steht „Bad Gateway“, und morgen ist **Heiligabend**! Bodo hat vorhin noch „ganz schnell ein kleines Update“ ausgerollt, und jetzt geht gar nichts mehr.
+
+Ich hab in die Logs geschaut, da steht was von MQTT und ERROR, das ist bestimmt die Lichterkette, ich hab's immer gesagt, wir sollten einfach alles neu starten, nein warte, alles löschen, nein …
+
+Okay. Atmen. Du übernimmst. Sag mir, was ich tun soll.
 </Briefing>
 
-<Aside type="caution" title="In Arbeit">
-Dieses Türchen wird gerade noch gebaut. Die Wichtel hämmern schon. 🔨
-</Aside>
+## 🧠 Konzept: Wenn es brennt
 
-## 🧠 Konzept
+Irgendwann geht in jeder Produktion etwas kaputt. Entscheidend ist nicht, *ob* es passiert, sondern wie gut ein Team damit umgeht. Ein <Term tip="Eine ungeplante Unterbrechung oder Verschlechterung eines Dienstes, die Nutzer betrifft oder bald betreffen wird.">Incident</Term> folgt deshalb einem festen Ablauf.
 
-_(folgt)_
+### Der Lebenszyklus eines Incidents
 
-## 🛠️ Mission: postmortems/2026-12-23-sleigh-outage.md
+```text
+ Erkennen ─▶ Einordnen ─▶ Eindämmen ─▶ Beheben ─▶ Lernen
+ (Alert,     (Severity,   (Dienst      (Ursache   (Postmortem,
+  Meldung)    Rollen)      zurück!)     finden)    Maßnahmen)
+```
 
+| Phase | Kernfrage | Typische Werkzeuge |
+|---|---|---|
+| **Erkennen** | Was ist kaputt, seit wann? | Alerts, Dashboards, Nutzermeldungen |
+| **Einordnen** | Wie schlimm? Wer macht was? | Severity (SEV-1 bis SEV-4), Incident Commander |
+| **Eindämmen** | Wie bekommen wir den Dienst *schnell* zurück? | Rollback, Feature-Flag aus, Neustart, Traffic umleiten |
+| **Beheben** | Was ist die eigentliche Ursache? | Logs, Metriken, Konfiguration, Code |
+| **Lernen** | Wie verhindern wir das in Zukunft? | Postmortem, Action Items |
 
+**Eindämmen kommt vor Verstehen.** Wenn ein Rollback den Dienst in zwei Minuten zurückbringt, ist das fast immer besser als eine Stunde Ursachenforschung bei laufendem Ausfall. Die Ursache findest du danach in Ruhe.
+
+### Rollen
+
+Bei größeren Incidents trennen Teams die Aufgaben. Der **Incident Commander** koordiniert, entscheidet und hält den Überblick, debuggt aber selbst nicht. Die **Operations**-Leute untersuchen und handeln. Jemand übernimmt die **Kommunikation** an Nutzer und Stakeholder (hier: Frida und den Weihnachtsmann). Heute bist du alles auf einmal.
+
+### Symptom, Ursache und Ablenkung
+
+Ein „502 Bad Gateway“ ist ein **Symptom**: Das Gateway erreicht den Dienst dahinter nicht. Die **Ursache** liegt woanders. Und fast jedes System produziert ständig Fehlermeldungen, die mit dem aktuellen Problem nichts zu tun haben, sogenannte <Term tip="Eine falsche Fährte: ein auffälliges Signal, das mit dem eigentlichen Problem nichts zu tun hat.">Red Herrings</Term>. Die Kunst ist, Korrelation von Kausalität zu trennen: *Gab es diese Meldung schon, bevor das Problem anfing?*
+
+Gute Fragen in dieser Reihenfolge:
+1. **Was hat sich geändert?** Die meisten Incidents folgen auf ein Deployment oder eine Konfigurationsänderung.
+2. **Was sagen die Signale?** Container-Status, Logs, Metriken.
+3. **Kann ich die Hypothese prüfen**, ohne alles umzubauen?
+
+Gemessen wird das Ganze mit **MTTD** (*Mean Time To Detect*) und **MTTR** (*Mean Time To Recovery*): Wie schnell merken wir es, wie schnell ist der Dienst zurück?
+
+### Blameless Postmortems
+
+Nach dem Incident schreibt das Team ein **Postmortem**. Der wichtigste Grundsatz: **blameless**, ohne Schuldzuweisung. „Bodo hat Mist gebaut“ hilft niemandem. „Unser Deployment-Prozess hat es erlaubt, eine Konfiguration auszurollen, die nie gestartet wurde“ dagegen schon. Menschen machen Fehler, gute Systeme fangen sie ab.
+
+Ein bewährtes Werkzeug sind die **5 Whys**: Frag fünfmal „Warum?“, bis du von der technischen Ursache bei einer Prozess-Ursache ankommst, die man dauerhaft beheben kann.
+
+## 🛠️ Mission: INC-2026-1223
+
+Lade das Szenario [`sleigh-outage.zip`](../../files/sleigh-outage.zip) herunter, entpacke es **außerhalb** deiner Werkstatt und starte es:
+
+```bash
+cd sleigh-outage
+docker compose up -d --build
+curl -i http://localhost:8090/health
+```
+
+Lies zuerst `INCIDENT.md`. Schau **nicht** in den Code unter `api/app/`, bevor du Logs und Container untersucht hast. Im echten Leben siehst du auch zuerst die Symptome.
+
+Dein Werkzeugkasten:
+
+| Frage | Befehl |
+|---|---|
+| Laufen alle Container? | `docker compose ps -a` |
+| Startet einer ständig neu? | `docker inspect sleigh-outage-api-1 --format '{{.RestartCount}}'` |
+| Was steht in den Logs? | `docker compose logs api --tail 50` (mit `-f` live) |
+| Welche Konfiguration gilt wirklich? | `docker compose config` |
+| Wie sieht es im Container aus? | `docker compose exec api sh` (nur solange er läuft) |
+| Wie langsam sind Anfragen? | `curl -w "%{time_total}s\n" -o /dev/null -s http://localhost:8090/stats` |
+| Was sagen die Metriken? | `curl -s http://localhost:8090/metrics` |
+| Was hat sich geändert? | `CHANGELOG.md` |
+
+Für das Postmortem gibt es eine Vorlage. Lege sie in deiner Werkstatt als `postmortems/2026-12-23-sleigh-outage.md` an:
+
+```markdown title="postmortems/2026-12-23-sleigh-outage.md"
+# Postmortem: Sleigh API outage (INC-2026-1223)
+
+- **Date:** 2026-12-23
+- **Severity:** SEV-1
+- **Author:** your name
+- **Status:** draft
+
+## Summary
+Two or three sentences: what happened, how long, what was the impact.
+
+## Impact
+Who was affected, how badly, for how long?
+
+## Timeline (CET)
+| Time  | Event |
+|-------|-------|
+| 21:41 | wishlist-api v1.3.0 deployed |
+| …     | …     |
+
+## Root cause
+What exactly broke, and why?
+
+## 5 Whys
+1. Why was the API down? …
+2. Why …?
+
+## What went well / what went wrong / where we got lucky
+
+## Action items
+| Action | Type (prevent / detect / mitigate) | Owner | Due |
+|--------|-------------------------------------|-------|-----|
+```
 
 <Levels>
 <Level kind="cookie">
-_(folgt)_
+
+Wir arbeiten ein Runbook Schritt für Schritt ab. Notiere dir bei jedem Schritt die Uhrzeit, das wird später deine Timeline.
+
+<Steps>
+
+1. **Symptom bestätigen.** `curl -i http://localhost:8090/health` liefert `502 Bad Gateway`. Das Gateway läuft also, aber hinter ihm stimmt etwas nicht.
+
+2. **Container-Status.** `docker compose ps -a` zeigt beide Container als „Up“, beim `api`-Container aber immer nur wenige Sekunden. Prüfe den Neustart-Zähler:
+
+   ```bash
+   docker inspect sleigh-outage-api-1 --format '{{.RestartCount}}'
+   ```
+
+   Die Zahl steigt bei jedem Aufruf. Das ist ein **Crash-Loop**: Der Prozess stürzt ab, Docker startet ihn neu (`restart: unless-stopped`), er stürzt wieder ab.
+
+3. **Logs lesen.** `docker compose logs api --tail 30`. Ganz oben springt dir ein `ERROR` zu MQTT ins Auge. Rudi hatte recht? Lies genauer: Da steht *„telemetry disabled“*. Und laut `CHANGELOG.md` ist Telemetrie seit Version 1.2.0 optional. Diese Meldung gab es also schon vorher, sie ist eine **falsche Fährte**. Scrolle weiter zum **letzten** Fehler vor dem Absturz, dem Traceback. Er endet mit:
+
+   ```text
+   sqlite3.OperationalError: unable to open database file
+   ```
+
+   Eine Zeile darüber steht, *welche* Datei geöffnet werden sollte.
+
+4. **Konfiguration vergleichen.** Welcher DB-Pfad ist eingestellt, und wo ist das Volume eingehängt?
+
+   ```bash
+   docker compose config
+   ```
+
+   Vergleiche `WISHLIST_DB` mit dem Ziel unter `volumes`. Lies dann den Eintrag zu 1.3.0 in `CHANGELOG.md`. Fällt dir etwas auf?
+
+5. **Beheben.** Korrigiere in `.env` den Pfad, sodass er im eingehängten Volume liegt. Übernimm die Änderung mit `docker compose up -d` (das erstellt den Container mit der neuen Konfiguration neu) und prüfe:
+
+   ```bash
+   curl -i http://localhost:8090/health
+   curl -s "http://localhost:8090/wishes?limit=3"
+   ```
+
+   `200 OK`, die Wünsche sind zurück! 🎉
+
+6. **Postmortem.** Fülle die Vorlage aus: Summary, Timeline (mit deinen notierten Uhrzeiten), Root cause, mindestens drei „Warum?“ und zwei Action Items. Schreib blameless: nicht „Bodo hat vergessen …“, sondern was im Prozess gefehlt hat.
+
+</Steps>
+
+<Aside type="tip" title="Ist wirklich alles wieder gut?">
+Ruf zum Abschluss noch `http://localhost:8090/stats` auf. Wenn du jetzt stutzig wirst, schau in die 🎄-Stufe.
+</Aside>
+
 </Level>
 <Level kind="tree">
-_(folgt)_
+
+Löse den Incident ohne Runbook. Es gibt **zwei** echte Probleme und mindestens eine falsche Fährte.
+
+1. Stelle den Dienst wieder her, sodass `/health`, `/wishes` und `/stats` über das Gateway mit `200` und schnell antworten.
+2. Begründe jede Hypothese mit einem Beleg (Log-Zeile, `docker compose config`, Metrik), bevor du etwas änderst. Ändere immer nur **eine** Sache auf einmal.
+3. Schreib das Postmortem mit vollständiger Timeline und Action Items, die beide Ursachen abdecken.
+
+**Hinweise, falls du feststeckst** (nur so viele lesen wie nötig):
+- Ein Container, der ständig nur „Up 3 seconds“ ist, lügt dich an. Frag Docker nach dem Neustart-Zähler.
+- Der *letzte* Fehler vor einem Absturz ist meistens interessanter als der *erste* auffällige.
+- Ein `504 Gateway Timeout` heißt: Das Gateway hat aufgegeben zu warten. Das Access-Log des Gateways (`docker compose logs gateway`) zeigt mit `rt=` die Antwortzeit. Im Histogramm `http_request_duration_seconds` unter `/metrics` siehst du, wie lange die API selbst gebraucht hat.
+- Neue Funktionen in Version 1.3.0 verdienen besonderes Misstrauen. Und Kommentare mit „TODO“ in Produktionskonfiguration auch.
+
 </Level>
 <Level kind="reindeer">
-_(folgt)_
+
+Volles Incident-Management, als wärst du um 21:55 ans Telefon gegangen.
+
+- **Eindämmen und beheben:** Beide Ursachen finden und beheben, ohne in den Code zu schauen, solange Logs, Konfiguration und Metriken reichen. Rudi besteht auf einer belegten Begründung für jede Änderung.
+- **Postmortem** in der vollen Form der Vorlage: minutengenaue Timeline (Alerts, deine Schritte, Wiederherstellung), MTTD und MTTR berechnet, **5 Whys** für *beide* Ursachen bis hinunter zu einer Prozess-Ursache, Abschnitt „where we got lucky“, Action Items mit Typ, Owner und Datum.
+- **Prävention, nicht nur Reparatur:** Setze im Szenario mindestens zwei deiner Action Items um und belege, dass sie den Fehler beim nächsten Mal früher melden oder verhindern. Ideen:
+  - ein `healthcheck` in `compose.yml` und ein Alarm auf steigenden `RestartCount`
+  - die App prüft beim Start ihre Konfiguration und bricht mit einer eindeutigen Meldung ab, statt mit einem Traceback
+  - ein kürzerer Timeout plus Circuit Breaker für den Inventar-Dienst, damit ein toter Nebendienst nicht den Hauptdienst ausbremst
+  - ein CI-Smoke-Test, der das Image mit der Produktionskonfiguration startet und `/health` abfragt
+- **Kommunikation:** Formuliere zwei kurze Status-Updates für Frida, eins während des Incidents und eins nach der Lösung. Klar, ohne Fachjargon, mit nächstem Update-Zeitpunkt.
+
 </Level>
 </Levels>
 
+Zum Aufräumen: `docker compose down -v --rmi local` im Szenario-Ordner.
+
 <Check day={23}>
-- _(Kriterien folgen)_
+- `postmortems/2026-12-23-sleigh-outage.md` existiert und enthält die Abschnitte `## Timeline` und `## Root cause`
+- 🎄/🦌: Das Postmortem hat einen Abschnitt `## Action items` und behandelt auch die zweite Ursache
+- 🦌: Das Postmortem enthält `## 5 Whys`
 </Check>
+
+<Bonus>
+- Lies echte Postmortems großer Firmen. Die Sammlung [danluu/post-mortems](https://github.com/danluu/post-mortems) ist voller lehrreicher (und manchmal lustiger) Ausfälle
+- Das [Google SRE Book](https://sre.google/sre-book/table-of-contents/) ist kostenlos online. Die Kapitel „Managing Incidents“ und „Postmortem Culture“ passen perfekt zu heute
+- Chaos Engineering: Statt auf den nächsten Ausfall zu warten, verursachen Teams ihn absichtlich und kontrolliert. Wie würdest du einen „Game Day“ für die Werkstatt planen?
+</Bonus>
+
+<Portfolio text="Led the resolution of a simulated production outage (crash-looping container behind an nginx gateway, plus a slow upstream dependency) using container state, logs and Prometheus metrics, and wrote a blameless postmortem with timeline, 5 Whys, MTTR and preventive action items." />

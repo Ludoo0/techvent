@@ -1,15 +1,15 @@
 ---
-title: "Kubernetes"
-description: "Pods, Deployments, Services: Die Plattform zieht in den Cluster."
+title: Kubernetes
+description: Pods, Deployments, Services, ConfigMaps und Secrets. Die wishlist-api zieht in einen Kubernetes-Cluster, der sie selbst heilt, wenn sie abstürzt – lokal mit kind oder auf dem Raspberry Pi mit k3s.
 techvent:
   day: 18
   area: cloud
   summary: "Pods, Deployments, Services: Die Plattform zieht in den Cluster."
   duration: 30
-  platformPiece: "Kubernetes-Manifeste für die Plattform"
-  prerequisites: [9, 10]
+  platformPiece: Kubernetes-Manifeste in infra/k8s/
+  prerequisites: [9, 12, 17]
   options: [host]
-  status: draft
+  status: ready
 ---
 
 import Briefing from '~/components/lesson/Briefing.astro';
@@ -19,40 +19,332 @@ import Choice from '~/components/lesson/Choice.astro';
 import Check from '~/components/lesson/Check.astro';
 import Bonus from '~/components/lesson/Bonus.astro';
 import Portfolio from '~/components/lesson/Portfolio.astro';
-import { TabItem, Aside } from '@astrojs/starlight/components';
+import Term from '~/components/lesson/Term.astro';
+import { Aside, Steps, TabItem } from '@astrojs/starlight/components';
 
 <Briefing from="Rudi">
-Pods, Deployments, Services: Die Plattform zieht in den Cluster.
+Letzte Nacht ist die wishlist-api um 3:14 Uhr abgestürzt. Docker Compose hat sie brav neu gestartet, aber nur, weil der Container selbst ausgefallen ist. Als die App hing und nicht mehr antwortete, hat niemand etwas gemerkt. Und wenn der ganze Schlitten-Server ausfällt, hilft auch kein Neustart.
+
+In sechs Tagen fliegen wir. Ich will einen Kapitän für unsere Container, der rund um die Uhr nachschaut, ob alles läuft, und es selbst repariert, wenn nicht. Ohne dass ein Wichtel um 3:14 Uhr aufstehen muss.
 </Briefing>
 
-<Aside type="caution" title="In Arbeit">
-Dieses Türchen wird gerade noch gebaut. Die Wichtel hämmern schon. 🔨
-</Aside>
+## 🧠 Konzept: Ein Kapitän für die Container
 
-## 🧠 Konzept
+Docker startet Container. **Kubernetes** (kurz *K8s*, griechisch für Steuermann) **orchestriert** sie: auf vielen Rechnern gleichzeitig, mit Selbstheilung, Updates ohne Ausfallzeit und Skalierung. Es ist heute der Standard, auf dem fast jede Cloud-Plattform aufbaut.
 
-_(folgt)_
+### Soll-Zustand statt Befehle
 
-## 🛠️ Mission: Kubernetes-Manifeste für die Plattform
+Du kennst das Prinzip von [Türchen 12](../12/): Du beschreibst **deklarativ**, was du haben willst, und das Werkzeug kümmert sich darum. Kubernetes treibt das auf die Spitze. Sogenannte <Term tip="Programme im Cluster, die in einer Endlosschleife den Ist-Zustand mit dem Soll-Zustand vergleichen und Abweichungen beheben.">Controller</Term> vergleichen **ununterbrochen** Soll und Ist:
+
+```text
+   du: "1 Pod wishlist-api"  ──▶  API-Server (speichert Soll)
+                                       │
+        ┌──────── Kontrollschleife ────┘
+        ▼
+   Ist == Soll?  ── ja ──▶ nichts tun, gleich nochmal schauen
+        │ nein (Pod abgestürzt)
+        ▼
+   neuen Pod starten
+```
+
+Das ist der ganze Trick hinter der Selbstheilung.
+
+### Die wichtigsten Objekte
+
+| Objekt | Aufgabe | Analogie Nordpol |
+|---|---|---|
+| **Pod** | Kleinste Einheit: ein oder mehrere Container mit gemeinsamer IP | Ein Wichtel an seiner Werkbank |
+| **Deployment** | Sorgt dafür, dass immer N Pods einer Sorte laufen, rollt Updates aus | Die Schichtleitung |
+| **Service** | Feste Adresse und Lastverteilung vor wechselnden Pods | Die Telefonzentrale |
+| **ConfigMap** | Konfiguration als Schlüssel-Wert-Paare | Der Aushang am Schwarzen Brett |
+| **Secret** | Wie ConfigMap, aber für Geheimnisse | Der Tresor |
+| **PersistentVolumeClaim** | Bestellung von dauerhaftem Speicher | Das Lager |
+| **Namespace** | Trennt Objekte in Bereiche | Die Hallen der Werkstatt |
+
+Pods sind **wegwerfbar** und bekommen bei jedem Neustart eine neue IP. Darum spricht man sie nie direkt an, sondern immer über einen **Service**.
+
+### Probes: Lebst du noch?
+
+| Probe | Frage | Bei Fehlschlag |
+|---|---|---|
+| `livenessProbe` | Lebt der Container noch? | Kubernetes startet ihn neu |
+| `readinessProbe` | Ist er bereit für Anfragen? | Er bekommt vorübergehend keinen Traffic |
+
+Genau das hätte den Hänger um 3:14 Uhr erkannt: Der Container lief, aber `/health` antwortete nicht.
+
+### Eine Grenze, die du kennen solltest
+
+Unsere API speichert in **SQLite**, einer Datei auf einem Volume. Zwei Pods, die gleichzeitig in dieselbe Datei schreiben, wären ein Rezept für kaputte Daten. Deshalb läuft die wishlist-api mit **genau einem Replica** und der Update-Strategie `Recreate`. Wer richtig skalieren will, braucht eine Client-Server-Datenbank wie PostgreSQL. Das ist ein echtes Architektur-Thema, das du im Interview erklären können solltest.
+
+## 🛠️ Mission: Die API zieht in den Cluster
 
 <Choice kind="host">
-<TabItem label="Linux / VM">_(folgt)_</TabItem>
-<TabItem label="WSL2">_(folgt)_</TabItem>
-<TabItem label="Raspberry Pi">_(folgt)_</TabItem>
+<TabItem label="Linux / VM">
+Wir nutzen [**kind**](https://kind.sigs.k8s.io/) (*Kubernetes in Docker*): Ein ganzer Cluster läuft als Docker-Container. Du brauchst Docker, `kubectl` und `kind`:
+
+```bash
+# kubectl: https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/
+curl -Lo kind https://kind.sigs.k8s.io/dl/v0.33.0/kind-linux-amd64
+chmod +x kind && sudo mv kind /usr/local/bin/
+kind create cluster --name northpole
+```
+</TabItem>
+<TabItem label="WSL2">
+Auch hier **kind**, entweder in WSL wie unter Linux oder direkt unter Windows mit Docker Desktop. `kubectl` bringt Docker Desktop schon mit:
+
+```powershell
+winget install Kubernetes.kind
+kind create cluster --name northpole
+```
+
+Alternativ lädst du `kind-windows-amd64` von der [Release-Seite](https://github.com/kubernetes-sigs/kind/releases) herunter und benennst es in `kind.exe` um.
+</TabItem>
+<TabItem label="Raspberry Pi">
+Auf dem Pi läuft [**k3s**](https://k3s.io/), ein schlankes, vollwertiges Kubernetes. Voraussetzung ist **Raspberry Pi OS 64-Bit**. Aktiviere zuerst die Speicher-Cgroups: Hänge an die (einzige) Zeile in `/boot/firmware/cmdline.txt` ` cgroup_memory=1 cgroup_enable=memory` an und starte neu. Dann:
+
+```bash
+curl -sfL https://get.k3s.io | sh -
+sudo k3s kubectl get nodes        # Status: Ready
+mkdir -p ~/.kube && sudo cp /etc/rancher/k3s/k3s.yaml ~/.kube/config && sudo chown $USER ~/.kube/config
+```
+
+Baue das Image direkt auf dem Pi (Docker installiert, Repo geklont) und importiere es in den Container-Speicher von k3s, statt `kind load` zu verwenden:
+
+```bash
+docker build -t wishlist-api:latest wishlist-api
+docker save wishlist-api:latest | sudo k3s ctr images import -
+```
+</TabItem>
 </Choice>
+
+Prüfe, dass `kubectl` mit deinem Cluster spricht: `kubectl get nodes` zeigt einen Node mit Status `Ready`.
 
 <Levels>
 <Level kind="cookie">
-_(folgt)_
+
+<Steps>
+
+1. **Das Image in den Cluster bringen.** Der Cluster hat seine eigene Image-Ablage und kennt dein lokal gebautes Image nicht. Bei kind lädst du es hinein (auf dem Pi hast du das oben schon mit `k3s ctr` erledigt):
+
+   ```bash
+   docker build -t wishlist-api:latest wishlist-api
+   kind load docker-image wishlist-api:latest --name northpole
+   ```
+
+2. **Die Manifeste.** Lege die folgenden Dateien unter `infra/k8s/` an. Lies die Kommentare, jede Zeile hat einen Grund.
+
+   ```yaml title="infra/k8s/namespace.yaml"
+   apiVersion: v1
+   kind: Namespace
+   metadata:
+     name: northpole
+   ```
+
+   ```yaml title="infra/k8s/configmap.yaml"
+   apiVersion: v1
+   kind: ConfigMap
+   metadata:
+     name: wishlist-config
+     namespace: northpole
+   data:
+     WISHLIST_DB: /data/wishlist.db
+   ```
+
+   ```yaml title="infra/k8s/secret.example.yaml"
+   # Example only – never commit the real key!
+   # Create the real secret with:
+   #   kubectl create secret generic wishlist-secrets -n northpole --from-literal=WISHLIST_API_KEY=<your-key>
+   apiVersion: v1
+   kind: Secret
+   metadata:
+     name: wishlist-secrets
+     namespace: northpole
+   type: Opaque
+   stringData:
+     WISHLIST_API_KEY: change-me
+   ```
+
+   ```yaml title="infra/k8s/pvc.yaml"
+   apiVersion: v1
+   kind: PersistentVolumeClaim
+   metadata:
+     name: wishlist-data
+     namespace: northpole
+   spec:
+     accessModes: [ReadWriteOnce]
+     resources:
+       requests:
+         storage: 100Mi
+   ```
+
+   ```yaml title="infra/k8s/deployment.yaml"
+   apiVersion: apps/v1
+   kind: Deployment
+   metadata:
+     name: wishlist-api
+     namespace: northpole
+     labels:
+       app: wishlist-api
+   spec:
+     replicas: 1                 # SQLite: exactly one writer
+     strategy:
+       type: Recreate            # stop the old pod before the new one starts
+     selector:
+       matchLabels:
+         app: wishlist-api
+     template:
+       metadata:
+         labels:
+           app: wishlist-api
+       spec:
+         securityContext:
+           fsGroup: 10001        # volume becomes writable for a non-root user (door 9)
+         containers:
+           - name: api
+             image: wishlist-api:latest
+             imagePullPolicy: IfNotPresent   # use the image we loaded, don't pull
+             ports:
+               - name: http
+                 containerPort: 8000
+             envFrom:
+               - configMapRef:
+                   name: wishlist-config
+               - secretRef:
+                   name: wishlist-secrets
+             readinessProbe:
+               httpGet:
+                 path: /health
+                 port: http
+               periodSeconds: 5
+             livenessProbe:
+               httpGet:
+                 path: /health
+                 port: http
+               initialDelaySeconds: 5
+               periodSeconds: 10
+             resources:
+               requests:
+                 cpu: 50m
+                 memory: 64Mi
+               limits:
+                 cpu: 500m
+                 memory: 256Mi
+             volumeMounts:
+               - name: data
+                 mountPath: /data
+         volumes:
+           - name: data
+             persistentVolumeClaim:
+               claimName: wishlist-data
+   ```
+
+   ```yaml title="infra/k8s/service.yaml"
+   apiVersion: v1
+   kind: Service
+   metadata:
+     name: wishlist-api
+     namespace: northpole
+   spec:
+     selector:
+       app: wishlist-api
+     ports:
+       - name: http
+         port: 80
+         targetPort: http
+   ```
+
+   <Aside type="caution" title="Die latest-Falle">
+   Bei einem Image mit dem Tag `:latest` versucht Kubernetes standardmäßig **immer**, es neu aus dem Internet zu laden, und scheitert, weil es dein Image dort nicht gibt (`ErrImagePull`). Darum steht oben `imagePullPolicy: IfNotPresent`.
+   </Aside>
+
+3. **Anwenden.** Erst den Namespace, dann das echte Secret (nicht die Beispieldatei!), dann alles andere:
+
+   ```bash
+   kubectl apply -f infra/k8s/namespace.yaml
+   kubectl create secret generic wishlist-secrets -n northpole --from-literal=WISHLIST_API_KEY=DEIN-KEY
+   kubectl apply -f infra/k8s/configmap.yaml -f infra/k8s/pvc.yaml -f infra/k8s/deployment.yaml -f infra/k8s/service.yaml
+   kubectl get pods -n northpole --watch
+   ```
+
+   Warte, bis der Pod `1/1 Running` zeigt, und brich mit `Strg+C` ab.
+
+4. **Daten importieren und anfragen.** Den Seed von Türchen 7 führst du *im* Pod aus, die CSV schiebst du über die Standardeingabe hinein:
+
+   ```bash
+   kubectl exec -i -n northpole deploy/wishlist-api -- python -m app.seed /dev/stdin < data/wishlist.csv
+   kubectl port-forward -n northpole svc/wishlist-api 8080:80
+   ```
+
+   <Aside type="note" title="PowerShell">
+   PowerShell kennt die Umleitung `<` nicht, und beim Pipen mit `Get-Content` setzt Windows PowerShell ein unsichtbares BOM-Zeichen vor die erste Zeile, sodass die Spalte `id` nicht gefunden wird. Leih dir einfach `cmd` aus:
+   `cmd /c "kubectl exec -i -n northpole deploy/wishlist-api -- python -m app.seed /dev/stdin < data\wishlist.csv"`
+   </Aside>
+
+   In einem zweiten Terminal: `curl localhost:8080/stats`. Die Anfrage geht über den Service zum Pod.
+
+5. **Selbstheilung.** Jetzt spielst du den Absturz von 3:14 Uhr nach. Lösch den Pod und schau zu:
+
+   ```bash
+   kubectl delete pod -n northpole -l app=wishlist-api
+   kubectl get pods -n northpole
+   ```
+
+   Ein neuer Pod mit neuem Namen startet sofort. Sind deine 500 Wünsche noch da? (Starte dafür `port-forward` neu.) Warum?
+
+6. **Hineinschauen.** Diese Befehle brauchst du im Alltag ständig:
+
+   ```bash
+   kubectl get all -n northpole
+   kubectl describe pod -n northpole -l app=wishlist-api   # Events ganz unten!
+   kubectl logs -n northpole deploy/wishlist-api --tail 5   # deine JSON-Logs von Türchen 16
+   ```
+
+7. **Notizen.** Erkläre in `notes/day-18.md` in eigenen Worten Pod, Deployment und Service, beschreibe, was bei `kubectl delete pod` passiert ist, und warum die API nur mit einem Replica läuft.
+
+</Steps>
+
 </Level>
 <Level kind="tree">
-_(folgt)_
+
+Schreib die Manifeste in `infra/k8s/` selbst. Anforderungen:
+
+1. Namespace `northpole`, darin ein **Deployment** `wishlist-api` (1 Replica, Strategie `Recreate`), ein **Service** (Port 80 → 8000), eine **ConfigMap** für `WISHLIST_DB` und ein **Secret** für `WISHLIST_API_KEY` (ins Repo nur eine `secret.example.yaml`), ein **PVC** für `/data`
+2. **Liveness- und Readiness-Probe** auf `/health`, **Requests und Limits** für CPU und Speicher
+3. Das Image kommt per `kind load` bzw. `k3s ctr images import` in den Cluster. Achte auf die `imagePullPolicy`
+4. **Rolling out:** Ändere die API (z. B. `version="1.1.0"` in `FastAPI(…)`), baue sie als `wishlist-api:1.1.0`, lade sie in den Cluster und rolle sie mit `kubectl set image` aus. Beobachte `kubectl rollout status` und mach das Update mit `kubectl rollout undo` rückgängig
+5. **Fehler provozieren:** Setze Speicher-Request **und** -Limit auf `8Mi` (`kubectl set resources … --requests=memory=8Mi --limits=memory=8Mi`). Warum lehnt Kubernetes ein Limit ab, das kleiner als der Request ist? Was zeigen `kubectl get pods` und `kubectl describe pod`, und was bedeutet `OOMKilled`? Und warum ist die API währenddessen komplett weg (Stichwort `Recreate`)?
+6. **Notizen** in `notes/day-18.md`: Selbstheilung, Rollout und Rollback, der OOM-Versuch und die Replica-Grenze durch SQLite
+
 </Level>
 <Level kind="reindeer">
-_(folgt)_
+
+Mach aus den Manifesten etwas, das ein Plattform-Team abnehmen würde:
+
+- **Kustomize:** `infra/k8s/base/` plus Overlays `infra/k8s/overlays/dev` und `…/prod` (z. B. andere Limits und Image-Tags), anwendbar mit `kubectl apply -k`
+- **Gehärteter Pod:** `runAsNonRoot: true`, `readOnlyRootFilesystem: true`, `allowPrivilegeEscalation: false`, alle Capabilities gedroppt. Die API muss damit weiterhin schreiben können (Tipp: nur `/data` ist beschreibbar)
+- **NetworkPolicy:** Nur Pods mit dem Label `role: frontend` dürfen die API erreichen, alles andere ist verboten. Achtung: Das Standard-Netzwerk von kind setzt NetworkPolicies **nicht** durch. Installiere [Calico](https://docs.tigera.io/calico/latest/getting-started/kubernetes/kind) oder nutze k3s, das sie von Haus aus umsetzt, und beweise die Wirkung mit einem Test-Pod
+- **Ingress** statt `port-forward`, erreichbar unter `wishlist.localhost`
+- **Monitoring:** Prometheus aus Türchen 16 scrapt die API im Cluster (Pod-Annotation oder eigener Scrape-Job)
+- **Validierung in CI:** `kubectl apply --dry-run=server` gegen einen kind-Cluster im GitHub-Actions-Job oder [kubeconform](https://github.com/yannh/kubeconform) ohne Cluster
+- In `notes/day-18.md`: Warum ist SQLite hier die Grenze, und wie sähe die Migration auf PostgreSQL (z. B. als StatefulSet oder Managed Database) aus?
+
 </Level>
 </Levels>
 
+Wenn du fertig bist, räumst du den Cluster ab: `kind delete cluster --name northpole`. Auf dem Pi läuft k3s einfach weiter.
+
 <Check day={18}>
-- _(Kriterien folgen)_
+- `infra/k8s/` enthält Namespace `northpole`, ein `Deployment` und einen `Service`
+- Das Deployment hat `livenessProbe` und `readinessProbe`
+- `notes/day-18.md` erklärt Pods, Deployments und Services
+- 🎄/🦌: Ressourcen-Limits sind gesetzt, Konfiguration und Secret kommen aus `ConfigMap` und `Secret` (im Repo nur ein Beispiel-Secret)
+- 🦌: Kustomize-Overlays und ein gehärteter `securityContext` mit `runAsNonRoot`
 </Check>
+
+<Bonus>
+- Schau dir den Cluster grafisch an: [k9s](https://k9scli.io/) ist eine Terminal-Oberfläche für Kubernetes
+- Verpacke die Manifeste als [Helm](https://helm.sh/)-Chart. Was ist der Unterschied zu Kustomize?
+- Lies, wie [Argo CD](https://argo-cd.readthedocs.io/) Manifeste direkt aus Git in den Cluster synchronisiert (*GitOps*)
+</Bonus>
+
+<Portfolio text="Deployed the platform to Kubernetes (kind locally, k3s on a Raspberry Pi) with declarative manifests, ConfigMaps and Secrets, liveness/readiness probes, resource limits, persistent volumes and rolling updates with rollback, and documented the scaling limits of the SQLite design." />

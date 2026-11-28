@@ -38,7 +38,7 @@ Docker/Dokploy: `Dockerfile` im Root (Build mit Bun auf `node:24-slim`, Ausliefe
 - **Startseite** `src/pages/index.astro` mit eigenem Layout `src/layouts/Landing.astro` (immer dunkel), Komponenten in `src/components/landing/` (Hero, Horizon, Calendar, Door, HowItWorks, Platform, Footer, Snow).
 - **Lektionen** `src/content/docs/tag/NN.mdx`. Das Frontmatter-Schema (`techvent: {day, area, summary, duration, platformPiece, prerequisites, options, status}`) steht in `src/content.config.ts`.
 - **Starlight-Overrides** `src/components/overrides/`: `PageTitle.astro` mit Lektions-Kopf und Sperre, `Pagination.astro` mit Türchen-Navigation.
-- **Sperre:** Ein `is:inline`-Script in `PageTitle.astro` setzt `html[data-tv-locked]` synchron vor dem Inhalt, CSS in `src/styles/starlight.css` blendet dann Inhalt, Inhaltsverzeichnis und Navigation aus. So blitzt nichts auf. Absichtlich gibt es **keinen** Spoiler- oder „Trotzdem lesen“-Knopf (Wunsch des Owners). Die Sperre ist nur ein Sichtschutz, der Text steht im HTML und in der Pagefind-Suche.
+- **Sperre:** Ein `is:inline`-Script in `PageTitle.astro` setzt `html[data-tv-locked]` synchron vor dem Inhalt, CSS in `src/styles/starlight.css` blendet dann Inhalt, Inhaltsverzeichnis und Navigation aus. So blitzt nichts auf. Absichtlich gibt es **keinen** Spoiler- oder „Trotzdem lesen“-Knopf (Wunsch des Owners). Die Sperre ist nur ein Sichtschutz, der Text steht im HTML. Aus der Pagefind-Suche hält ihn `src/routeData.ts` heraus (siehe „Stand“).
 - **Fortschritt:** `src/lib/progress.ts` (localStorage `techvent:v1`, Event `techvent:progress`), Datum in `src/lib/dates.ts` (Europe/Berlin, Override `?today=`). Kein Tracking, keine externen Requests, Fonts per Fontsource.
 - **Stufen-Tabs** nutzen Starlight-`Tabs` mit `syncKey="tv-level"`. Das Label (z. B. `🍪 Plätzchen`) ist der gespeicherte Wert, `activeLevel()` liest ihn aus.
 - **Design-Tokens** in `src/styles/tokens.css`, Landing-Basis in `landing.css`. Expressive Code bricht lange Zeilen um, nur `text`-Blöcke (ASCII-Diagramme) nicht.
@@ -46,14 +46,14 @@ Docker/Dokploy: `Dockerfile` im Root (Build mit Bun auf `node:24-slim`, Ausliefe
 
 ## Lektionen schreiben
 
-Vorlage sind die fertigen Türchen 01–15. Aufbau: Frontmatter (`status: ready` wenn fertig) → Imports über den Alias `~/components/lesson/…` → `<Briefing from="Frida|Rudi|Krampus|Nikolaus">` → `## 🧠 Konzept: …` → `## 🛠️ Mission: …` → optional `<Choice kind="shell|host|hw|ai">` mit `TabItem` → `<Levels>` mit `<Level kind="cookie|tree|reindeer">` → `<Check day={N}>` (Kriterienliste) → `<Bonus>` → `<Portfolio text="…English…" />`. Fachbegriffe mit `<Term tip="…">`.
+Vorlage sind die fertigen Türchen 01–24. Aufbau: Frontmatter (`status: ready` wenn fertig) → Imports über den Alias `~/components/lesson/…` → `<Briefing from="Frida|Rudi|Krampus|Nikolaus">` → `## 🧠 Konzept: …` → `## 🛠️ Mission: …` → optional `<Choice kind="shell|host|hw|ai">` mit `TabItem` → `<Levels>` mit `<Level kind="cookie|tree|reindeer">` → `<Check day={N}>` (Kriterienliste) → `<Bonus>` → `<Portfolio text="…English…" />`. Fachbegriffe mit `<Term tip="…">`.
 
 Regeln:
 - Deutsch, Anrede „du“, humorvolle Story, technisch korrekt. Code, Dateinamen, Commits und Portfolio-Satz auf Englisch.
 - 🍪 vollständig geführt mit kopierbarem Code, 🎄 Ziel und Hinweise, 🦌 nur Anforderungen und Constraints.
 - ASCII-Diagramme höchstens ~70 Zeichen breit (sonst laufen sie über), lieber Tabellen.
 - Tab-Labels der Choices exakt wie in `docs/PLATFORM.md`.
-- **Jeden Befehl und jedes Code-Snippet real ausführen**, mit einer Referenzimplementierung im Scratchpad (Docker, Python, OpenTofu, OpenSSL sind lokal vorhanden). So wurden 01–15 geprüft. Externe APIs vorher anpingen.
+- **Jeden Befehl und jedes Code-Snippet real ausführen**, mit einer Referenzimplementierung im Scratchpad (Docker, Python, OpenTofu, OpenSSL sind lokal vorhanden). So wurden alle Türchen geprüft. Externe APIs vorher anpingen.
 - MDX: `{`, `}` und `<` außerhalb von Code-Blöcken escapen bzw. vermeiden.
 - Zu jeder Lektion gehört ein passender Check in `techvent-werkstatt/techvent.py`. Was `<Check>` in der Lektion verspricht, muss der Checker prüfen und umgekehrt. Ein Check-Eintrag bekommt `draft=False`, sobald die Lektion fertig ist.
 - Nach dem Schreiben: `bun run build`, dann im Browser prüfen, dass keine Code-Blöcke überlaufen und keine JS-Fehler auftreten. Playwright-Core ist im Scratchpad installiert und nutzt Edge unter `C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe`.
@@ -61,7 +61,7 @@ Regeln:
 ## Werkstatt-Checker (`techvent-werkstatt/techvent.py`)
 
 - Nur Standardbibliothek, Python ≥ 3.11 (`tomllib`). `CHECKS[day] = Door(draft=…, checks={"cookie": [...], "tree": [...], "reindeer": [...]})`. Höhere Stufen erben die Checks der niedrigeren.
-- Helfer: `exists`, `contains` (Regex, IGNORECASE + MULTILINE, `README.md` wird ignoriert), `command` (`when=` Datei-Bedingung, `needs=` Tool im PATH oder `"module:<paket>"` für Python-Pakete, fehlt etwas → **skip** statt fail), `any_of`, `note(day)`, `min_commits`, `conventional_commits`, `contains_secret` (vergleicht SHA-256 großgeschriebener Wörter, für Rätsel-Codewörter ohne Klartext im Repo).
+- Helfer: `exists`, `contains` (Regex, IGNORECASE + MULTILINE, `README.md` wird ignoriert außer mit `exclude_readme=False`), `command` (`when=` Datei-Bedingung, `needs=` Tool im PATH oder `"module:<paket>"` für Python-Pakete, fehlt etwas → **skip** statt fail), `any_of`, `note(day)`, `min_commits`, `conventional_commits`, `contains_secret` (vergleicht SHA-256 großgeschriebener Wörter, für Rätsel-Codewörter ohne Klartext im Repo).
 - Bestanden heißt: kein `fail` und mindestens ein `pass`.
 - Die Stufe kommt aus `techvent.toml` (`[profile] default_level`, `[levels] "N" = …`).
 - `.github/workflows/door-check.yml` prüft bei jedem Push alle Türchen und schreibt den Kalender zwischen `<!-- techvent:progress:start/end -->` ins README (Commit durch den Actions-Bot). Im Template-Repo selbst wird er übersprungen (`is_template`).
@@ -70,13 +70,14 @@ Regeln:
 
 ## Stand (28.11.2026)
 
-- ✅ Türchen 01–15 fertig und verifiziert, Checks für 1–15 präzise.
-- ⏳ Türchen 16–24 sind Entwürfe (Gliederung, `status: draft`). Ihre Checks sind vorläufig (`draft=True`, nur Existenz-Prüfungen) und werden beim Schreiben ersetzt. Plan: 16 Observability (Prometheus/Grafana), 17 Auth & OWASP (Krampus), 18 Kubernetes (kind / k3s auf Pi), 19–21 KI mit Gemini API **oder** Ollama, 22 Dijkstra-Routenplaner, 23 Incident & Postmortem, 24 Portfolio-Feinschliff (`docs/architecture.md` mit Mermaid).
+- ✅ Alle 24 Türchen geschrieben (`status: ready`) und an Referenzlösungen im Scratchpad verifiziert. Alle Checks in `techvent.py` sind final (`draft=False`). Details und bewusste Abweichungen stehen in `docs/PLATFORM.md`.
+- **Suchindex:** `src/routeData.ts` (Starlight-Route-Middleware) nimmt Türchen, deren Datum zum **Build-Zeitpunkt** noch nicht erreicht ist, aus dem Pagefind-Index. Neu geöffnete Türchen werden erst nach einem Rebuild durchsuchbar, deshalb sollte Dokploy täglich kurz nach Mitternacht neu bauen. Test: `TECHVENT_TODAY=2026-12-10 bun run build`, alles indexieren mit `TECHVENT_INDEX_ALL=1`.
+- **Open-Graph-Bild** `site/public/og.png` (1200×630, gerendert aus HTML mit Edge/Playwright).
 - Offene Punkte:
-  - Tag 14/15: MicroPython weder auf echtem ESP32 noch in Wokwi getestet, Pin-Namen in `diagram.json` unverifiziert. Der Owner hat ESP32 und Raspberry Pi.
-  - Trivy-Befehl (Tag 9) nicht ausgeführt.
+  - Tag 14/15: MicroPython weder auf echtem ESP32 noch in Wokwi getestet. Tag 18: k3s auf dem Pi ungetestet. Der Owner testet die Hardware zum Schluss selbst.
+  - **Tag 19–21: Gemini-Weg ungetestet** (kein API-Key), nur Ollama ist verifiziert. Model-IDs aus der Doku.
+  - Nicht ausgeführt: Trivy (Tag 9), Alertmanager (16), JWT/Rate-Limit-Teile (17 🦌), Calico/Ingress (18 🦌), MCP Inspector/Claude-Desktop-Anbindung (21), `gh release create` und `gitleaks-action` (24).
   - `httpx`-Deprecation-Warnung im TestClient (Tag 8 sagt: ignorieren).
-  - Pagefind indexiert gesperrte Türchen. Option: Entwürfe ausschließen.
   - Checkpoints („Stand nach Tag X“) aus CONCEPT.md sind noch nicht gebaut.
   - Lizenzen: Inhalte CC BY-SA 4.0 (`LICENSE-CONTENT.md`), Code MIT.
 

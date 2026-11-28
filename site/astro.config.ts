@@ -26,6 +26,11 @@ export default defineConfig({
 			locales: { root: { label: 'Deutsch', lang: 'de' } },
 			logo: { src: './src/assets/logo.svg', alt: '', replacesTitle: false },
 			favicon: '/favicon.svg',
+			routeMiddleware: './src/routeData.ts',
+			head: [
+				{ tag: 'meta', attrs: { property: 'og:image', content: new URL('og.png', new URL(BASE_PATH, SITE_URL)).href } },
+				{ tag: 'meta', attrs: { name: 'twitter:card', content: 'summary_large_image' } },
+			],
 			social: [{ icon: 'github', label: 'Werkstatt-Template auf GitHub', href: 'https://github.com/Ludoo0/techvent-werkstatt' }],
 			customCss: [
 				'@fontsource-variable/inter',

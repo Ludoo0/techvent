@@ -1,54 +1,254 @@
 ---
 title: "Algorithmen & Graphen"
-description: "Dijkstra plant die schnellste Schlitten-Route."
+description: Graphen, Prioritätswarteschlangen und Dijkstra. Du baust den Routenplaner für den Schlitten, misst Laufzeiten und lernst, warum manche Probleme selbst für Supercomputer zu groß sind.
 techvent:
   day: 22
   area: cs
   summary: "Dijkstra plant die schnellste Schlitten-Route."
   duration: 30
-  platformPiece: "algorithms/sleigh-router"
-  prerequisites: []
+  platformPiece: "Schlitten-Routenplaner (algorithms/sleigh_router.py + Tests)"
+  prerequisites: [8]
   options: []
-  status: draft
+  status: ready
 ---
 
 import Briefing from '~/components/lesson/Briefing.astro';
 import Levels from '~/components/lesson/Levels.astro';
 import Level from '~/components/lesson/Level.astro';
-import Choice from '~/components/lesson/Choice.astro';
 import Check from '~/components/lesson/Check.astro';
 import Bonus from '~/components/lesson/Bonus.astro';
 import Portfolio from '~/components/lesson/Portfolio.astro';
-import { TabItem, Aside } from '@astrojs/starlight/components';
+import Term from '~/components/lesson/Term.astro';
+import { Aside, Steps } from '@astrojs/starlight/components';
 
-<Briefing from="Rudi">
-Dijkstra plant die schnellste Schlitten-Route.
+<Briefing from="Frida">
+Noch zwei Tage bis Heiligabend, und Rudi hat mir gerade seine Flugplanung gezeigt: ein Stapel Landkarten mit Bleistiftstrichen und dem Vermerk „nach Gefühl“. Letztes Jahr sind wir deshalb über Island nach Bremen geflogen. Das waren über 1600 Kilometer Umweg, mit einem Schlitten voller Geschenke.
+
+Wir haben jetzt die Flugkorridore mit allen Entfernungen als Datei. Bau uns einen Routenplaner, der **garantiert** den kürzesten Weg findet. Kein Gefühl mehr. Nur Mathematik.
 </Briefing>
 
-<Aside type="caution" title="In Arbeit">
-Dieses Türchen wird gerade noch gebaut. Die Wichtel hämmern schon. 🔨
+## 🧠 Konzept: Graphen und kürzeste Wege
+
+### Was ist ein Graph?
+
+Ein <Term tip="Eine Struktur aus Knoten (Dingen) und Kanten (Beziehungen zwischen ihnen). Kanten können eine Richtung und ein Gewicht haben.">Graph</Term> besteht aus **Knoten** (unsere Städte) und **Kanten** (die Flugkorridore). Hat jede Kante eine Zahl, etwa Kilometer, Minuten oder Kosten, ist der Graph **gewichtet**.
+
+```text
+            Nordpol
+           /   |    \
+       2490  2744   3593
+         /     |       \
+     Tromsø  Rovaniemi  Reykjavík
+        |  \     |         |
+      1264  …   741       …
+        |        |
+      Oslo    Helsinki
+```
+
+Graphen stecken überall in der IT: Straßennetze und Navis, Router im Internet (Türchen 3), Abhängigkeiten von Paketen, soziale Netzwerke und die Links des Webs.
+
+Im Code speichern wir den Graphen meist als **Adjazenzliste**: Zu jedem Knoten merken wir uns seine Nachbarn mit Gewicht.
+
+```python
+graph = {
+    "north-pole": {"tromso": 2490, "rovaniemi": 2744, "reykjavik": 3593},
+    "tromso": {"north-pole": 2490, "oslo": 1264, "rovaniemi": 494, ...},
+    ...
+}
+```
+
+Eine **Adjazenzmatrix** (Tabelle Knoten × Knoten) wäre die Alternative. Sie ist schnell beim Nachschlagen, verschwendet aber viel Platz, wenn die meisten Paare gar nicht verbunden sind.
+
+### Dijkstra: immer zuerst die nächste Stadt
+
+Edsger Dijkstra hat 1956 in zwanzig Minuten in einem Café den Algorithmus erfunden, der bis heute in jedem Navi steckt. Die Idee ist **gierig** (*greedy*):
+
+1. Der Start hat Entfernung 0, alle anderen Städte ∞.
+2. Nimm die **noch nicht fertige Stadt mit der kleinsten Entfernung**. Ihre Entfernung ist jetzt endgültig, denn kein Umweg kann kürzer sein, solange alle Kanten positiv sind.
+3. Prüfe alle ihre Nachbarn: Ist der Weg *über diese Stadt* kürzer als das bisher Bekannte? Dann merken.
+4. Weiter mit Schritt 2, bis alle Städte fertig sind.
+
+Damit Schritt 2 schnell geht, nutzen wir eine <Term tip="Eine Warteschlange, die immer das kleinste (oder wichtigste) Element zuerst herausgibt. In Python: das Modul heapq.">Prioritätswarteschlange</Term>, in Python das Modul `heapq`. Ein Heap liefert das kleinste Element in O(log n), ohne jedes Mal alles sortieren zu müssen.
+
+### Wie schnell ist das? Die O-Notation
+
+Die <Term tip="Beschreibt, wie der Aufwand eines Algorithmus wächst, wenn die Eingabe größer wird. Konstante Faktoren werden weggelassen.">O-Notation</Term> beschreibt, wie der Aufwand **wächst**, wenn die Eingabe größer wird:
+
+| Aufwand | Name | Beispiel | 1 000 → 1 000 000 Elemente |
+|---|---|---|---|
+| O(1) | konstant | Dict-Zugriff `graph["oslo"]` | gleich schnell |
+| O(log n) | logarithmisch | Heap-Operation, binäre Suche | ~2× so lang |
+| O(n) | linear | Liste einmal durchlaufen | 1 000× so lang |
+| O(n log n) | | Sortieren | ~2 000× so lang |
+| O(n²) | quadratisch | jedes Paar vergleichen | 1 000 000× so lang |
+| O(2ⁿ), O(n!) | exponentiell | alle Rundreisen ausprobieren | praktisch unmöglich |
+
+Dijkstra mit Heap braucht **O((V + E) · log V)** bei V Knoten und E Kanten. Für Europas 23 Städte sind das Mikrosekunden, für das Straßennetz Deutschlands immer noch Sekundenbruchteile.
+
+<Aside type="caution" title="Wichtige Voraussetzung">
+Dijkstra funktioniert nur mit **nicht-negativen** Gewichten. Gäbe es einen Rückenwind-Korridor mit „−200 km“, könnte ein Umweg nachträglich kürzer werden, und Schritt 2 wäre falsch. Dafür gibt es den Bellman-Ford-Algorithmus.
 </Aside>
 
-## 🧠 Konzept
+### Und die ganze Tour?
 
-_(folgt)_
+Der Weihnachtsmann will aber nicht nur von A nach B, sondern **alle** Städte besuchen und zurück. Das ist das berühmte **Problem des Handlungsreisenden** (TSP). Bei 23 Städten gibt es über 10²⁰ mögliche Rundreisen. Das ist ein <Term tip="Für diese Problemklasse ist kein Algorithmus bekannt, der die optimale Lösung in polynomieller Zeit findet.">NP-schweres</Term> Problem. In der Praxis nimmt man deshalb **Heuristiken**, die schnell eine *gute*, aber nicht garantiert beste Lösung finden.
 
-## 🛠️ Mission: algorithms/sleigh-router
+## 🛠️ Mission: Der Schlitten-Routenplaner
 
+Lade [`sleigh-routes.json`](../../files/sleigh-routes.json) herunter und speichere die Datei als `data/sleigh-routes.json` in deiner Werkstatt. Sie enthält 23 Städte mit Koordinaten (`nodes`) und 41 Flugkorridore mit Kilometern (`edges`). Die Kilometer enthalten schon Umwege um Sturmgebiete und sind deshalb nie kürzer als die Luftlinie.
 
+Für die Tests brauchst du pytest wie an Türchen 8, etwa aus der `.venv` der wishlist-api.
 
 <Levels>
 <Level kind="cookie">
-_(folgt)_
+
+<Steps>
+
+1. **Der Routenplaner.** Lege `algorithms/sleigh_router.py` an:
+
+   ```python title="algorithms/sleigh_router.py"
+   """Sleigh route planner: shortest corridors from the North Pole (Dijkstra)."""
+
+   from __future__ import annotations
+
+   import heapq
+   import json
+   import math
+   import sys
+   from pathlib import Path
+
+   DATA = Path(__file__).resolve().parents[1] / "data" / "sleigh-routes.json"
+
+   Graph = dict[str, dict[str, int]]
+
+
+   def load_graph(path: Path = DATA) -> Graph:
+       """Read the JSON file and build an undirected adjacency list: {city: {neighbour: km}}."""
+       data = json.loads(Path(path).read_text(encoding="utf-8"))
+       graph: Graph = {node["id"]: {} for node in data["nodes"]}
+       for edge in data["edges"]:
+           graph[edge["from"]][edge["to"]] = edge["km"]
+           graph[edge["to"]][edge["from"]] = edge["km"]
+       return graph
+
+
+   def dijkstra(graph: Graph, start: str) -> dict[str, int]:
+       """Shortest distance in km from start to every reachable city."""
+       dist = {start: 0}
+       queue = [(0, start)]  # (distance so far, city) – the heap always pops the closest city
+       done: set[str] = set()
+       while queue:
+           d, city = heapq.heappop(queue)
+           if city in done:
+               continue  # an older, longer entry for a city we already finished
+           done.add(city)
+           for neighbour, km in graph[city].items():
+               new = d + km
+               if new < dist.get(neighbour, math.inf):
+                   dist[neighbour] = new
+                   heapq.heappush(queue, (new, neighbour))
+       return dist
+
+
+   if __name__ == "__main__":
+       start = sys.argv[1] if len(sys.argv) > 1 else "north-pole"
+       for city, km in sorted(dijkstra(load_graph(), start).items(), key=lambda item: item[1]):
+           print(f"{city:<12} {km:>6} km")
+   ```
+
+   Lies die Funktion `dijkstra` Zeile für Zeile neben den vier Schritten aus dem Konzept. Findest du jeden Schritt wieder?
+
+2. **Ausprobieren.** Vom Repo-Root aus:
+
+   ```bash
+   python algorithms/sleigh_router.py
+   ```
+
+   Du siehst alle Städte, sortiert nach Entfernung vom Nordpol. Bremen sollte bei **4665 km** liegen. Starte auch mal von `bremen` aus: `python algorithms/sleigh_router.py bremen`.
+
+3. **Tests.** Lege `algorithms/test_sleigh_router.py` an. Der erste Teil nutzt einen winzigen Spielzeug-Graphen, den du im Kopf nachrechnen kannst:
+
+   ```python title="algorithms/test_sleigh_router.py"
+   from sleigh_router import dijkstra, load_graph
+
+   TOY = {
+       "a": {"b": 4, "c": 1},
+       "b": {"a": 4, "c": 2, "d": 5},
+       "c": {"a": 1, "b": 2, "d": 8},
+       "d": {"b": 5, "c": 8},
+   }
+
+
+   def test_start_has_distance_zero():
+       assert dijkstra(TOY, "a")["a"] == 0
+
+
+   def test_detour_is_shorter_than_direct_edge():
+       # a -> b direct costs 4, the detour a -> c -> b only 3
+       assert dijkstra(TOY, "a")["b"] == 3
+
+
+   def test_all_cities_reachable_from_north_pole():
+       graph = load_graph()
+       assert set(dijkstra(graph, "north-pole")) == set(graph)
+
+
+   def test_bremen_distance():
+       assert dijkstra(load_graph(), "north-pole")["bremen"] == 4665
+   ```
+
+   ```bash
+   python -m pytest -q algorithms
+   ```
+
+   Vier grüne Punkte. Rechne für `d` im Spielzeug-Graphen selbst nach und ergänze einen fünften Test.
+
+4. **Notiz.** Schreib in `notes/day-22.md` in eigenen Worten, warum Dijkstra die Stadt mit der kleinsten Entfernung als „fertig“ markieren darf, und notiere die O-Notation des Algorithmus.
+
+</Steps>
+
 </Level>
 <Level kind="tree">
-_(folgt)_
+
+Rudi will nicht nur wissen, *wie weit* es ist, sondern **welche Strecke** er fliegen soll.
+
+**Anforderungen an `algorithms/sleigh_router.py`:**
+- `shortest_path(graph, start, goal) -> tuple[list[str], int]` liefert die Städte der Route **und** die Kilometer, z. B. `(["north-pole", "tromso", "oslo", …, "bremen"], 4665)`
+- Unbekannte Städte führen zu einer verständlichen Exception, nicht zu einem `KeyError` tief im Algorithmus
+- Ein CLI: `python algorithms/sleigh_router.py north-pole lisbon` gibt die Route als `north-pole → tromso → … → lisbon (7113 km)` aus
+
+**Hinweise:**
+- Merke dir in Dijkstra zu jeder Stadt, **von wo** du sie auf dem bisher besten Weg erreicht hast (`prev[neighbour] = city`). Am Ende läufst du von `goal` über `prev` rückwärts bis zum Start und drehst die Liste um.
+- Tests in `algorithms/test_sleigh_router.py`: Start und Ziel stimmen, die Summe der Kanten entlang der Route ergibt genau die Kilometer, Route von einer Stadt zu sich selbst, unbekannte Stadt (`pytest.raises`).
+
+**Für die Notizen** (`notes/day-22.md`): Schätze den Aufwand deiner Lösung in O-Notation ab. Was würde sich ändern, wenn du statt `heapq` jedes Mal mit `min()` die Liste aller offenen Städte durchsuchst? Und warum ist das bei 23 Städten egal, bei 20 Millionen Straßenkreuzungen aber nicht?
+
 </Level>
 <Level kind="reindeer">
-_(folgt)_
+
+Rudi ist ungeduldig und will **die ganze Tour**. Und schneller rechnen soll es auch.
+
+- **A\***: Implementiere `astar(graph, coords, start, goal)` mit der <Term tip="Entfernung zweier Punkte auf der Erdoberfläche entlang eines Großkreises, berechnet aus Breiten- und Längengrad.">Haversine-Distanz</Term> zum Ziel als Heuristik. Begründe in `notes/day-22.md`, warum sie **zulässig** ist (sie überschätzt nie) und warum A\* damit garantiert die gleiche Kilometerzahl wie Dijkstra findet. Zähle, wie viele Städte jeweils fertig bearbeitet werden, bevor Lissabon erreicht ist.
+- **Die Rundreise**: Berechne mit Dijkstra eine Distanzmatrix aller Städtepaare. Baue daraus eine Tour ab dem Nordpol durch **alle** 23 Städte und zurück, zuerst mit **Nearest Neighbour** (immer zur nächsten unbesuchten Stadt), dann verbessert mit **2-opt** (zwei Kanten tauschen, solange es kürzer wird).
+- **Tests**: A\* liefert für **jede** Zielstadt dieselben Kilometer wie Dijkstra (`pytest.mark.parametrize` über alle Städte), 2-opt ist nie schlechter als Nearest Neighbour, die Tour enthält jede Stadt genau einmal.
+- **Benchmark**: Miss mit `time.perf_counter()` (oder `timeit`) die Laufzeit von Dijkstra. Erzeuge einen zufälligen Graphen mit 10 000 Knoten und ~50 000 Kanten und zeige, dass die Laufzeit grob mit (V + E) · log V wächst und nicht quadratisch.
+
+**Constraint:** keine Graph-Bibliothek wie `networkx` im Code. Für einen Vergleichstest darfst du sie gern verwenden.
+
 </Level>
 </Levels>
 
 <Check day={22}>
-- _(Kriterien folgen)_
+- `algorithms/sleigh_router.py` nutzt eine Prioritätswarteschlange (`heapq`)
+- `algorithms/test_sleigh_router.py` existiert, die Tests laufen grün
+- 🎄/🦌: `shortest_path` liefert die Route, `notes/day-22.md` enthält deine O-Notation
+- 🦌: `astar` und eine Rundreise mit 2-opt sind umgesetzt
 </Check>
+
+<Bonus>
+- Visualisiere die Route: Mit [Folium](https://python-visualization.github.io/folium/) zeichnest du die Städte und den Weg auf eine echte Landkarte als HTML-Datei
+- Lies, wie Navis wirklich rechnen: **Contraction Hierarchies** berechnen Abkürzungen vor und machen Routen über ganze Kontinente in Millisekunden möglich
+- Spiel mit [VisuAlgo](https://visualgo.net/en/sssp) und sieh Dijkstra Schritt für Schritt bei der Arbeit zu
+</Bonus>
+
+<Portfolio text="Implemented a route planner on a weighted graph with Dijkstra's algorithm (binary heap), path reconstruction and A* search with a great-circle heuristic, plus a nearest-neighbour + 2-opt heuristic for the travelling-salesman round trip, backed by unit tests and a complexity benchmark." />

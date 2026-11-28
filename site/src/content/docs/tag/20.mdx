@@ -1,15 +1,15 @@
 ---
 title: "Embeddings & RAG"
-description: "„Frag das Wichtel-Handbuch“ – KI mit eigenem Wissen."
+description: "Wie man einem Sprachmodell eigenes Wissen gibt, ohne es neu zu trainieren: Texte als Vektoren, Ähnlichkeitssuche und Antworten mit Quellenangabe. Die Wichtel bekommen ein Handbuch, das antworten kann."
 techvent:
   day: 20
   area: ai
   summary: "„Frag das Wichtel-Handbuch“ – KI mit eigenem Wissen."
   duration: 30
-  platformPiece: "ai/handbook-rag"
+  platformPiece: "ai/rag (Handbuch-Suche mit Quellenangabe)"
   prerequisites: [19]
   options: [ai]
-  status: draft
+  status: ready
 ---
 
 import Briefing from '~/components/lesson/Briefing.astro';
@@ -19,39 +19,261 @@ import Choice from '~/components/lesson/Choice.astro';
 import Check from '~/components/lesson/Check.astro';
 import Bonus from '~/components/lesson/Bonus.astro';
 import Portfolio from '~/components/lesson/Portfolio.astro';
-import { TabItem, Aside } from '@astrojs/starlight/components';
+import Term from '~/components/lesson/Term.astro';
+import { TabItem, Aside, Steps } from '@astrojs/starlight/components';
 
 <Briefing from="Frida">
-„Frag das Wichtel-Handbuch“ – KI mit eigenem Wissen.
+Die neuen Saisonwichtel sind fleißig, aber sie fragen mich alles dreimal. „Wie oft müssen die Kufen gewachst werden?“ – „Wie viel frisst ein Rentier?“ – „Wann geht's an Heiligabend los?“ Es steht doch alles im Wichtel-Handbuch!
+
+Gestern hat einer deinen KI-Assistenten gefragt. Der hat selbstbewusst geantwortet: „Die Kufen werden einmal im Jahr mit Olivenöl eingerieben.“ Olivenöl! Das Ding weiß nichts über *unseren* Nordpol, Wichtel. Bring ihm das Handbuch bei. Und es soll gefälligst sagen, wo es seine Antwort herhat.
 </Briefing>
 
-<Aside type="caution" title="In Arbeit">
-Dieses Türchen wird gerade noch gebaut. Die Wichtel hämmern schon. 🔨
+## 🧠 Konzept: Wissen nachschlagen statt auswendig lernen
+
+Ein Sprachmodell kennt nur, was in seinen Trainingsdaten stand. Dein internes Handbuch, deine Firmen-Wikis, die Tickets von gestern: Fehlanzeige. Fragst du trotzdem, **halluziniert** es eine plausible Antwort (Türchen 19).
+
+Man könnte das Modell mit den eigenen Daten nachtrainieren, aber das ist teuer und bei jeder Änderung wieder fällig. Der Standardweg heißt <Term tip="Retrieval-Augmented Generation: Vor dem Antworten werden passende Textstellen gesucht und dem Modell mitgegeben.">RAG</Term>: Wir **suchen** zu jeder Frage die passenden Textstellen und geben sie dem Modell im Prompt mit. Das Modell muss nichts wissen, es muss nur gut lesen können. Wie ein Wichtel in der Prüfung, der das Handbuch aufschlagen darf.
+
+### Embeddings: Bedeutung als Zahlen
+
+Klassische Suche findet Wörter. Fragt jemand „Wie viel frisst ein Rentier?“, steht im Handbuch aber „Each reindeer eats 4 kg of lichen per day“, findet sie nichts: andere Wörter, sogar eine andere Sprache.
+
+Ein <Term tip="Eine Liste von Zahlen (Vektor), die die Bedeutung eines Textes beschreibt. Ähnliche Bedeutung ergibt ähnliche Vektoren.">Embedding</Term>-Modell verwandelt Text in einen Vektor, eine Liste von z. B. 1024 Zahlen. Texte mit **ähnlicher Bedeutung** landen nah beieinander, egal mit welchen Wörtern sie formuliert sind. Wie nah, misst die <Term tip="Der Kosinus des Winkels zwischen zwei Vektoren: 1 = gleiche Richtung, 0 = nichts gemeinsam.">Kosinus-Ähnlichkeit</Term>:
+
+```text
+cos(a, b) = (a · b) / (|a| · |b|)
+
+1.0 = gleiche Bedeutung, ~0 = nichts gemeinsam
+```
+
+Echte Messwerte aus unserem Handbuch mit `qwen3-embedding:0.6b`:
+
+| Frage | Bester Treffer | Ähnlichkeit |
+|---|---|---|
+| How often must the sleigh runners be waxed? | `sleigh-maintenance.md#Runners and wax` | 0.78 |
+| Wie viel Flechten frisst ein Rentier pro Tag? | `reindeer-care.md#Feeding` | 0.51 |
+| What is Santa's favourite colour? | `christmas-eve.md#Breaks` | 0.34 |
+
+Die deutsche Frage findet den englischen Abschnitt. Und bei der Frage, die das Handbuch gar nicht beantwortet, ist selbst der beste Treffer schwach. Merk dir das für die 🎄-Stufe.
+
+### Die RAG-Pipeline
+
+```text
+Einmalig (Indexieren):
+  Handbuch ─▶ in Abschnitte teilen ─▶ Embeddings ─▶ Index speichern
+
+Pro Frage:
+  Frage ─▶ Embedding ─▶ ähnlichste Abschnitte (Top-k) suchen
+        ─▶ Prompt: Regeln + Abschnitte + Frage
+        ─▶ LLM ─▶ Antwort [Quelle]
+```
+
+Drei Entscheidungen bestimmen die Qualität:
+
+| Entscheidung | Zu klein | Zu groß |
+|---|---|---|
+| **Chunk-Größe** (Abschnittslänge) | Zusammenhang geht verloren | Treffer werden unscharf, Prompt teuer |
+| **Top-k** (wie viele Abschnitte) | Antwort fehlt im Kontext | Modell wird abgelenkt |
+| **Prompt-Regeln** | Modell erfindet ergänzend | – |
+
+Unser Handbuch ist sauber mit Überschriften gegliedert, daher schneiden wir einfach an jeder `##`-Überschrift. Bei 24 Abschnitten reicht als Index eine JSON-Datei. Bei Millionen Dokumenten nimmt man eine <Term tip="Eine Datenbank, die Vektoren speichert und sehr schnell die ähnlichsten findet, z. B. pgvector, Qdrant oder Chroma.">Vektordatenbank</Term>, das Prinzip bleibt gleich.
+
+<Aside type="caution" title="Gleiches Modell für Index und Frage">
+Vektoren verschiedener Embedding-Modelle sind nicht vergleichbar. Wechselst du den Anbieter (Gemini ↔ Ollama), musst du den Index neu bauen. Unser Code prüft das und meldet sich.
 </Aside>
 
-## 🧠 Konzept
+## 🛠️ Mission: Das Handbuch, das antwortet
 
-_(folgt)_
-
-## 🛠️ Mission: ai/handbook-rag
+Lade [`elf-handbook.zip`](../../files/elf-handbook.zip) herunter und entpacke es nach `data/elf-handbook/` (sechs kurze Markdown-Dateien). Du brauchst `ai/llm.py` aus Türchen 19.
 
 <Choice kind="ai">
-<TabItem label="Gemini API">Kostenloser API-Key über Google AI Studio, ohne GPU. _(folgt)_</TabItem>
-<TabItem label="Ollama (lokal)">Läuft komplett lokal und kostenlos, braucht ca. 8 GB RAM. _(folgt)_</TabItem>
+<TabItem label="Gemini API">
+Unser Code nutzt `gemini-embedding-001` für die Vektoren und `gemini-3.5-flash-lite` für die Antworten. Setze wie gestern `LLM_PROVIDER=gemini` und `GEMINI_API_KEY`. Das Handbuch enthält keine personenbezogenen Daten, daher ist die Cloud hier unbedenklich.
+</TabItem>
+<TabItem label="Ollama (lokal)">
+Unser Code nutzt `qwen3-embedding:0.6b` (mehrsprachig, ~0,6 GB) für die Vektoren und `qwen3:4b-instruct` für die Antworten. Falls noch nicht geschehen: `ollama pull qwen3-embedding:0.6b`.
+</TabItem>
 </Choice>
 
 <Levels>
 <Level kind="cookie">
-_(folgt)_
+
+<Steps>
+
+1. **Indexieren.** Lege `ai/rag/__init__.py` (leer) und `ai/rag/ingest.py` an. Das Skript schneidet jede Datei an den `##`-Überschriften und merkt sich für jeden Abschnitt seine Quelle:
+
+   ```python title="ai/rag/ingest.py"
+   """Build the search index for the elf handbook.
+
+   Usage: python -m ai.rag.ingest data/elf-handbook
+   """
+
+   from __future__ import annotations
+
+   import json
+   import re
+   import sys
+   from pathlib import Path
+
+   from ai import llm
+
+   INDEX = Path("ai/rag/index.json")
+
+
+   def chunk_markdown(path: Path) -> list[dict]:
+       """Split a Markdown file into one chunk per '## ' section."""
+       text = path.read_text(encoding="utf-8")
+       title = re.search(r"^# (.+)$", text, re.MULTILINE)
+       doc_title = title.group(1).strip() if title else path.stem
+       chunks = []
+       for section in re.split(r"^## ", text, flags=re.MULTILINE)[1:]:
+           heading, _, body = section.partition("\n")
+           chunks.append({
+               "source": f"{path.name}#{heading.strip()}",
+               "text": f"{doc_title} – {heading.strip()}\n{body.strip()}",
+           })
+       return chunks
+
+
+   def main() -> None:
+       folder = Path(sys.argv[1] if len(sys.argv) > 1 else "data/elf-handbook")
+       chunks = [c for f in sorted(folder.glob("*.md")) for c in chunk_markdown(f)]
+       vectors = llm.embed([c["text"] for c in chunks])
+       for chunk, vector in zip(chunks, vectors):
+           chunk["embedding"] = vector
+       INDEX.write_text(json.dumps({"model": llm.embed_model(), "chunks": chunks}), encoding="utf-8")
+       print(f"Indexed {len(chunks)} chunks from {folder} with {llm.embed_model()} -> {INDEX}")
+
+
+   if __name__ == "__main__":
+       main()
+   ```
+
+   ```bash
+   python -m ai.rag.ingest data/elf-handbook
+   # Indexed 24 chunks from data/elf-handbook with qwen3-embedding:0.6b -> ai/rag/index.json
+   ```
+
+   Öffne `ai/rag/index.json` und schau dir einen Eintrag an: Text, Quelle und eine sehr lange Zahlenliste. Der Index ist ein erzeugtes Artefakt (über 500 KB). Trag `ai/rag/index.json` in deine `.gitignore` ein.
+
+2. **Suchen und antworten.** `ai/rag/ask.py` bettet die Frage ein, sucht die drei ähnlichsten Abschnitte und gibt sie mit strengen Regeln an das Modell:
+
+   ```python title="ai/rag/ask.py"
+   """Ask the elf handbook a question (retrieval-augmented generation).
+
+   Usage: python -m ai.rag.ask "How often must the runners be waxed?"
+   """
+
+   from __future__ import annotations
+
+   import json
+   import math
+   import sys
+
+   from ai import llm
+   from ai.rag.ingest import INDEX
+
+   TOP_K = 3
+
+   SYSTEM_PROMPT = """You answer questions about the North Pole elf handbook.
+   Use ONLY the sources given in the prompt. If the sources do not contain the answer,
+   say that the handbook does not say. Cite every fact with its source in square brackets,
+   for example [sleigh-maintenance.md#Payload]. Answer in the language of the question."""
+
+
+   def cosine(a: list[float], b: list[float]) -> float:
+       dot = sum(x * y for x, y in zip(a, b))
+       return dot / (math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b)))
+
+
+   def search(question: str, k: int = TOP_K) -> list[tuple[float, dict]]:
+       index = json.loads(INDEX.read_text(encoding="utf-8"))
+       if index["model"] != llm.embed_model():
+           raise SystemExit(f"Index was built with {index['model']}, run ai.rag.ingest again")
+       query = llm.embed([question])[0]
+       scored = [(cosine(query, c["embedding"]), c) for c in index["chunks"]]
+       return sorted(scored, key=lambda pair: pair[0], reverse=True)[:k]
+
+
+   def answer(question: str, hits: list[tuple[float, dict]] | None = None) -> str:
+       hits = hits or search(question)
+       sources = "\n\n".join(f"[{c['source']}]\n{c['text']}" for _, c in hits)
+       prompt = f"Sources:\n{sources}\n\nQuestion: {question}"
+       return llm.complete(prompt, system=SYSTEM_PROMPT)
+
+
+   def main() -> None:
+       question = " ".join(sys.argv[1:]) or "How often must the sleigh runners be waxed?"
+       hits = search(question)
+       for score, chunk in hits:
+           print(f"  {score:.3f}  {chunk['source']}")
+       print()
+       print(answer(question, hits))
+
+
+   if __name__ == "__main__":
+       main()
+   ```
+
+3. **Fragen stellen.** Probier diese vier Fragen und vergleiche jeweils die Treffer (oben) mit der Antwort (unten):
+
+   ```bash
+   python -m ai.rag.ask "How often must the sleigh runners be waxed?"
+   python -m ai.rag.ask "Wie viel Flechten frisst ein Rentier pro Tag?"
+   python -m ai.rag.ask "Darf ich Wunschbriefe an externe KI-Dienste schicken?"
+   python -m ai.rag.ask "What is Santa's favourite colour?"
+   ```
+
+   Bei uns kam für die erste Frage: *„The sleigh runners must be waxed every 300 km of flight [sleigh-maintenance.md#Runners and wax].“* Und bei der letzten: *„The handbook does not say.“* Genau so soll es sein.
+
+4. **Kritisch lesen.** Ist jede Antwort vollständig und korrekt? Bei der Rentier-Frage steht im Handbuch noch ein Detail für die Wochen vor Weihnachten. Hat das Modell es erwähnt? Bei der Datenschutz-Frage: Hat es die Ausnahme (Anonymisierung) richtig wiedergegeben?
+
+5. **Notizen und Commit.** Schreib drei eigene Fragen samt Antworten und Quellen in `notes/day-20.md`, darunter mindestens eine, bei der das System danebenlag oder unvollständig war. Erkläre, ob die **Suche** oder das **Modell** schuld war.
+
+   ```bash
+   git add ai/rag/*.py .gitignore notes/day-20.md
+   git commit -m "feat(ai): add RAG over the elf handbook with source citations"
+   ```
+
+</Steps>
+
 </Level>
 <Level kind="tree">
-_(folgt)_
+
+Baue `ingest.py` und `ask.py` nach der Pipeline oben selbst (Abschnitte mit Quelle, Embeddings, Kosinus-Ähnlichkeit, Top-k, Prompt mit Quellenpflicht). Dann machst du es besser als die Grundversion:
+
+- **„Weiß ich nicht“ ohne LLM:** Liegt der beste Treffer unter einer Schwelle (`MIN_SCORE`), antwortet das System sofort „Das steht nicht im Handbuch“, ohne das Sprachmodell zu fragen. Bestimme die Schwelle aus **deinen eigenen Messungen** (Tipp: Lass dir für beantwortbare und unbeantwortbare Fragen die Scores ausgeben) und begründe sie in den Notizen.
+- **Mini-Evaluation:** Lege `ai/rag/questions.json` mit mindestens acht Fragen an, jeweils mit der erwarteten Quelle (z. B. `"source": "reindeer-care.md#Feeding"`) oder `null` für unbeantwortbar. Ein Skript misst **Hit@1** und **Hit@3** der Suche.
+- Ein Schalter `--debug` zeigt die gefundenen Abschnitte samt Scores.
+- Ergebnisse und deine Schwelle in `notes/day-20.md`.
+
 </Level>
 <Level kind="reindeer">
-_(folgt)_
+
+Rudi findet „funktioniert bei vier Fragen“ nicht überzeugend. Mach das System messbar besser:
+
+- **Evaluations-Set** `ai/rag/questions.json` (≥ 15 Fragen, Deutsch und Englisch gemischt, mit erwarteter Quelle bzw. `null`) und ein Skript, das **Hit@k** und **MRR** der Suche berechnet
+- **Hybride Suche:** Kombiniere Embeddings mit einer Stichwortsuche (BM25, selbst implementiert oder mit `rank-bm25`) per **Reciprocal Rank Fusion**. Vergleiche die Metriken mit der reinen Vektorsuche
+- **Chunking-Experiment:** Abschnitte per Überschrift gegen feste Länge mit Überlappung. Tabelle mit Ergebnissen
+- **Embedding-Cache:** Abschnitte werden nur neu eingebettet, wenn sich ihr Text geändert hat (Schlüssel: SHA-256 des Textes, siehe Türchen 6)
+- **Antwortprüfung:** Jede Quelle in eckigen Klammern muss zu einem tatsächlich mitgegebenen Abschnitt gehören, sonst wird die Antwort verworfen
+
+Dokumentiere alle Messungen in `notes/day-20.md`. **Constraint:** Ein Indexwechsel zwischen Gemini und Ollama darf nie zu stillschweigend falschen Ergebnissen führen.
+
 </Level>
 </Levels>
 
 <Check day={20}>
-- _(Kriterien folgen)_
+- `ai/rag/ingest.py` und `ai/rag/ask.py` existieren, die Suche nutzt Kosinus-Ähnlichkeit
+- `notes/day-20.md` enthält Antworten mit Quellenangabe (z. B. `reindeer-care.md#Feeding`)
+- 🎄/🦌: eine Mindest-Ähnlichkeit (`MIN_SCORE`) und ein Fragenkatalog `ai/rag/questions.json`
+- 🦌: hybride Suche mit BM25 bzw. Reciprocal Rank Fusion
 </Check>
+
+<Bonus>
+- Lass dir die Vektoren zweier Sätze ausgeben und berechne die Ähnlichkeit von Hand mit drei Zeilen Python. Wie ähnlich sind „Rentier“ und „reindeer“, wie ähnlich „Rentier“ und „Rente“?
+- Was ist eine Vektordatenbank? Probier [`sqlite-vec`](https://github.com/asg017/sqlite-vec) als Index statt der JSON-Datei
+- Lies, warum „Lost in the Middle“ ein bekanntes Problem langer Prompts ist: Informationen in der Mitte des Kontexts werden schlechter genutzt
+</Bonus>
+
+<Portfolio text="Implemented a retrieval-augmented generation (RAG) pipeline over internal documentation: Markdown chunking, multilingual embeddings, cosine-similarity search, citation-enforcing prompts and an evaluation of retrieval quality (Hit@k, MRR), with interchangeable cloud (Gemini) and local (Ollama) models." />

@@ -1,54 +1,250 @@
 ---
 title: "Bescherung"
-description: "Dein Repo wird zum Portfolio-Projekt. Frohe Weihnachten!"
+description: Heiligabend! Aus deiner Werkstatt wird ein Portfolio-Projekt mit Architekturdiagramm, starkem README, Release v1.0.0 und einem Lebenslauf-Text, der zeigt, was du in 24 Tagen gebaut hast.
 techvent:
   day: 24
   area: career
   summary: "Dein Repo wird zum Portfolio-Projekt. Frohe Weihnachten!"
-  duration: 30
-  platformPiece: "docs/architecture.md + Portfolio-README"
-  prerequisites: []
+  duration: 45
+  platformPiece: "docs/architecture.md, Portfolio-README, Release v1.0.0"
+  prerequisites: [2, 10]
   options: []
-  status: draft
+  status: ready
 ---
 
 import Briefing from '~/components/lesson/Briefing.astro';
 import Levels from '~/components/lesson/Levels.astro';
 import Level from '~/components/lesson/Level.astro';
-import Choice from '~/components/lesson/Choice.astro';
 import Check from '~/components/lesson/Check.astro';
 import Bonus from '~/components/lesson/Bonus.astro';
 import Portfolio from '~/components/lesson/Portfolio.astro';
-import { TabItem, Aside } from '@astrojs/starlight/components';
+import Term from '~/components/lesson/Term.astro';
+import { Aside, Steps } from '@astrojs/starlight/components';
 
-<Briefing from="Frida">
-Dein Repo wird zum Portfolio-Projekt. Frohe Weihnachten!
+<Briefing from="Frida" title="Heiligabend">
+Wichtel. Setz dich mal kurz hin.
+
+Vor 24 Tagen kamen unsere Wunschzettel per Brieftaube, und der Schlitten-Server stand unter meinem Schreibtisch. Heute haben wir eine API mit Tests, Container, eine Pipeline, Monitoring, eine Firewall, ein Thermometer, das funkt, einen KI-Assistenten und einen Routenplaner, der Rudi pünktlich nach Bremen bringt. Das hast **du** gebaut. Stück für Stück, Türchen für Türchen.
+
+Eine letzte Aufgabe habe ich noch, und es ist die schönste: Mach aus der Werkstatt etwas, das du stolz herzeigen kannst. Denn was niemand findet und versteht, existiert für die Welt da draußen nicht. 🎁
 </Briefing>
 
-<Aside type="caution" title="In Arbeit">
-Dieses Türchen wird gerade noch gebaut. Die Wichtel hämmern schon. 🔨
-</Aside>
+## 🧠 Konzept: Ein Repo, das für dich spricht
 
-## 🧠 Konzept
+Wer dein GitHub-Profil öffnet, egal ob Personalerin, Teamleiter oder Mitschüler, entscheidet in **unter einer Minute**, ob er weiterliest. In dieser Minute sieht er fast nur das README. Ein Portfolio-Repo ist deshalb ein Produkt mit einer Startseite.
 
-_(folgt)_
+### Was ein starkes Portfolio-Repo ausmacht
 
-## 🛠️ Mission: docs/architecture.md + Portfolio-README
+| Element | Warum | Wo |
+|---|---|---|
+| **Pitch** in einem Satz | Sofort klar, worum es geht | ganz oben im README |
+| **Screenshot oder GIF** | Zeigen schlägt erzählen | README, Bilder in `docs/images/` |
+| **Architekturdiagramm** | Zeigt, dass du in Systemen denkst | `docs/architecture.md` |
+| **Tech-Stack** | Stichworte, nach denen gesucht wird | README |
+| **Getting started** | Läuft es mit einem Befehl? | README |
+| **Tests und CI-Badge** | Belegt Qualität, nicht nur Behauptung | README, `.github/workflows/` |
+| **Release** mit Versionsnummer | Ein klarer, fertiger Stand | Git-Tag `v1.0.0`, GitHub Release |
+| **Was ich gelernt habe** | Reflexion ist im Interview Gold wert | README |
+| **Lizenz** | Andere dürfen es nutzen | `LICENSE` |
 
+### Diagramme als Code
 
+Statt Kästchen in einem Zeichenprogramm schiebst du heute Text: <Term tip="Eine Sprache, die aus einfachem Text Diagramme erzeugt. GitHub, GitLab und viele Doku-Tools stellen sie direkt dar.">Mermaid</Term> beschreibt Diagramme in Markdown, und GitHub zeigt sie direkt an. Das Diagramm liegt damit wie Code in Git: versioniert, im Pull Request reviewbar, nie veraltet als PNG in einem vergessenen Ordner.
+
+Gute Architekturdiagramme beantworten eine Frage auf einer Ebene. Das bekannte <Term tip="Context, Containers, Components, Code: vier Zoomstufen für Software-Architektur, entwickelt von Simon Brown.">C4-Modell</Term> unterscheidet vier Zoomstufen. Für dein README ist die zweite genau richtig: die **Container**, also die laufenden Teile deines Systems und wie sie miteinander reden.
+
+### Versionen und Releases
+
+**Semantic Versioning** gibt Versionsnummern eine Bedeutung: `MAJOR.MINOR.PATCH`. `v1.0.0` heißt: Das ist der erste vollständige, stabile Stand. Ein **Git-Tag** markiert dauerhaft einen Commit, ein **GitHub Release** hängt Notizen und Downloads daran.
+
+## 🛠️ Mission: Bescherung für dein Repo
+
+Arbeite in deiner Werkstatt auf einem eigenen Branch, `git switch -c day-24-portfolio`, und merge am Ende per Pull Request. So, wie du es an Türchen 2 gelernt hast.
 
 <Levels>
 <Level kind="cookie">
-_(folgt)_
+
+<Steps>
+
+1. **Das Architekturdiagramm.** Lege `docs/architecture.md` an. Als Startpunkt bekommst du das Diagramm der gesamten Nordpol-Plattform. Lösch, was du nicht gebaut hast, und ergänze, was fehlt:
+
+   ````markdown title="docs/architecture.md"
+   # Architecture
+
+   The North Pole Platform modernises the workshop IT: a wishlist API with
+   persistence, tests and CI, workshop IoT devices sending telemetry via MQTT,
+   observability with Prometheus and Grafana, and AI services on top.
+
+   ```mermaid
+   flowchart LR
+       subgraph devices["🔌 Workshop devices"]
+           lights["Light chain<br/>ESP32 / Raspberry Pi"]
+           thermo["Thermometer<br/>DHT22 / DS18B20"]
+       end
+
+       subgraph platform["🎄 North Pole Platform (Docker Compose / Kubernetes)"]
+           api["wishlist-api<br/>FastAPI · SQLite"]
+           db[("SQLite<br/>children · wishes")]
+           mqtt["MQTT broker<br/>Mosquitto"]
+           prom["Prometheus"]
+           graf["Grafana"]
+       end
+
+       subgraph ai["🤖 AI services"]
+           llm["LLM client<br/>Gemini API / Ollama"]
+           classifier["Nice-or-naughty<br/>classifier"]
+           rag["Elf handbook<br/>RAG"]
+           agent["Agent<br/>MCP server"]
+       end
+
+       subgraph delivery["🚀 Delivery"]
+           ci["GitHub Actions<br/>tests · build"]
+           ghcr["GHCR<br/>container image"]
+           tofu["OpenTofu<br/>infrastructure as code"]
+       end
+
+       elves(["🧝 Elves / clients"]) -->|"HTTPS + API key"| api
+       api --> db
+       thermo -->|"northpole/workshop/+/temperature"| mqtt
+       lights -.->|status| mqtt
+       prom -->|"scrapes /metrics"| api
+       graf --> prom
+       classifier --> llm
+       rag --> llm
+       agent --> llm
+       agent -->|"tool calls"| api
+       ci --> ghcr
+       ghcr -->|"image"| api
+       tofu -.->|provisions| platform
+   ```
+
+   ## Components
+
+   | Component | Tech | Built on door |
+   |-----------|------|---------------|
+   | wishlist-api | Python, FastAPI, SQLite | 5, 7, 8, 17 |
+   | … | … | … |
+   ````
+
+   Vervollständige die Tabelle für alle Teile, die du gebaut hast. Die Vorschau siehst du in VS Code (Erweiterung *Markdown Preview Mermaid Support*) oder im [Mermaid Live Editor](https://mermaid.live/). Nach dem Push zeigt GitHub das Diagramm direkt an.
+
+2. **Screenshots.** Mach zwei, drei Screenshots von dem, was man sehen kann: die API-Doku unter `/docs`, dein Grafana-Dashboard, die Lichterkette (ein Handyfoto zählt!). Speichere sie in `docs/images/`, z. B. `docs/images/api-docs.png`.
+
+3. **Das README.** Ersetze den oberen Teil deines `README.md` nach diesem Muster. Die Zeilen mit `techvent:progress` müssen erhalten bleiben, dort trägt der Türchen-Check deinen Kalender ein:
+
+   ````markdown title="README.md"
+   # 🎄 North Pole Platform
+
+   > A full-stack DevOps playground built in 24 days: REST API, containers,
+   > CI/CD, IaC, IoT telemetry, observability and AI agents.
+
+   ![CI](https://github.com/<your-name>/<your-repo>/actions/workflows/ci.yml/badge.svg)
+
+   ![Wishlist API docs](docs/images/api-docs.png)
+
+   ## Architecture
+   See [docs/architecture.md](docs/architecture.md) for the full diagram.
+
+   ## Tech stack
+   Python · FastAPI · SQLite · pytest · Docker · GitHub Actions · Linux/systemd ·
+   OpenTofu · Kubernetes · MQTT · MicroPython · Prometheus · Grafana · LLMs · RAG · MCP
+
+   ## Getting started
+   ```bash
+   git clone https://github.com/<your-name>/<your-repo>.git
+   cd <your-repo>
+   docker compose up -d --build
+   # API docs: http://localhost:8000/docs
+   ```
+
+   ## Advent progress
+   <!-- techvent:progress:start -->
+   <!-- techvent:progress:end -->
+
+   ## What I learned
+   - …three to five honest sentences…
+   ````
+
+   Ersetze `<your-name>` und `<your-repo>`. Den Kalender zwischen den beiden Kommentarzeilen füllt der nächste Push automatisch.
+
+4. **Release v1.0.0.** Merge deinen Branch per Pull Request, dann auf `main`:
+
+   ```bash
+   git switch main
+   git pull
+   git tag -a v1.0.0 -m "North Pole Platform v1.0.0 – Techvent 2026"
+   git push origin v1.0.0
+   ```
+
+   Öffne auf GitHub **Releases → Draft a new release**, wähle den Tag `v1.0.0`, klicke auf **Generate release notes** und veröffentliche. Mit der GitHub CLI geht es auch so: `gh release create v1.0.0 --generate-notes`.
+
+5. **Zeigen.** Wenn du magst: Mach das Repo unter **Settings → General → Danger Zone → Change visibility** öffentlich und pinne es auf deinem Profil (**Customize your pins**). Lies vorher den Hinweis unten.
+
+6. **Dein Lebenslauf-Text.** Sammle in `notes/day-24.md` die 💼-Portfolio-Sätze aus allen Türchen, die du gemacht hast. Wähle die drei bis fünf stärksten aus und forme daraus einen Absatz für Lebenslauf oder LinkedIn.
+
+</Steps>
+
+<Aside type="caution" title="Bevor du dein Repo öffentlich machst">
+Öffentlich heißt: inklusive der **gesamten Git-Historie**. Ein Passwort, das du in Türchen 6 committet und eine Stunde später wieder gelöscht hast, steht immer noch in einem alten Commit. Prüfe vor dem Umschalten:
+- Ist `.env` in der `.gitignore`, und liegt nur `.env.example` im Repo?
+- Enthalten deine Notizen echte IP-Adressen, Hostnamen oder Namen von Personen?
+- Hast du API-Keys (Gemini, GitHub) je in eine Datei geschrieben? Dann widerrufe sie im Zweifel und erzeuge neue.
+</Aside>
+
 </Level>
 <Level kind="tree">
-_(folgt)_
+
+Gestalte dein Portfolio selbst. Die 🍪-Stufe ist deine Checkliste, aber nicht deine Vorlage.
+
+**Anforderungen:**
+- `docs/architecture.md` mit einem **eigenen** Mermaid-Diagramm auf C4-Container-Ebene, das zeigt, was *du* gebaut hast. Dazu mindestens ein zweites Diagramm für einen Ablauf, z. B. ein `sequenceDiagram`: Was passiert, wenn das Thermometer einen Messwert schickt, bis er in Grafana auftaucht?
+- Ein README, das in 60 Sekunden überzeugt: Pitch, Screenshot, Badges (CI, Lizenz), Tech-Stack, Getting started, „What I learned“. Der Fortschrittskalender bleibt erhalten.
+- Release `v1.0.0` mit **eigenen** Release Notes: Gliedere sie nach Bereichen (API, Infrastructure, IoT, AI) statt nur die Commits aufzuzählen.
+- `notes/day-24.md`: ein Lebenslauf-Absatz (Englisch) und eine Version für ein Anschreiben auf Deutsch. Beide konkret, mit Technologien und Ergebnissen statt Floskeln.
+
+**Hinweis:** Lies dein README einmal so, als wärst du jemand, der dich nicht kennt und nur 60 Sekunden hat. Was versteht diese Person nicht? Genau das fehlt noch.
+
 </Level>
 <Level kind="reindeer">
-_(folgt)_
+
+Rudi findet, ein Portfolio-Projekt sollte sich wie ein echtes Open-Source-Projekt anfühlen.
+
+- **Architecture Decision Records:** Mindestens drei ADRs in `docs/adr/` im Format von [Michael Nygard](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions) (Context, Decision, Consequences). Kandidaten: SQLite statt PostgreSQL und warum das an Türchen 18 zur Grenze wurde, `X-API-Key` statt OAuth, Gemini oder Ollama
+- **Ein Befehl für alles:** Ein `Makefile` oder `justfile` (`make up`, `make test`, `make lint`) oder ein Dev Container (`.devcontainer/devcontainer.json`), sodass jemand Fremdes dein Projekt in unter fünf Minuten lokal laufen hat. Teste es mit einem frischen Klon.
+- **Secret-Scan vor dem Öffentlich-Schalten**, lokal und in der CI:
+
+  ```bash
+  docker run --rm -v "$(pwd):/repo" zricethezav/gitleaks:latest git /repo
+  ```
+
+  Unter Git Bash auf Windows davor `MSYS_NO_PATHCONV=1` setzen, sonst wird `/repo` in einen Windows-Pfad umgebogen. Ergänze einen gitleaks-Job in deiner CI, der bei Funden fehlschlägt.
+- **Automatisierte Releases:** Ein Workflow, der bei einem Tag `v*` ein GitHub Release mit Notes erstellt und das Container-Image mit derselben Versionsnummer nach GHCR pusht
+- **Was kommt als Nächstes?** Schreib in `notes/day-24.md` eine persönliche Lern-Roadmap für 2027: Welche drei Türchen willst du vertiefen, mit welchem konkreten Projekt?
+
 </Level>
 </Levels>
 
 <Check day={24}>
-- _(Kriterien folgen)_
+- `docs/architecture.md` enthält ein Mermaid-Diagramm (`mermaid`-Codeblock)
+- Mindestens ein Bild in `docs/images/`, und dein README verlinkt die Architektur
+- 🎄/🦌: Git-Tag `v1.0.0` existiert, `notes/day-24.md` enthält deinen Lebenslauf-Text
+- 🦌: ADRs in `docs/adr/` und ein gitleaks-Scan in deiner CI
 </Check>
+
+<Bonus>
+- Schreib einen kurzen Blogpost oder LinkedIn-Beitrag über deine 24 Tage. Was war das schwerste Türchen, was hat dich überrascht?
+- Nimm ein 60-Sekunden-Video auf, in dem du die Plattform zeigst: API-Aufruf, Grafana-Dashboard, blinkende Lichterkette. Ein GIF davon im README wirkt Wunder
+- Feedback für Techvent? Erzähl uns, welches Türchen dir am meisten gebracht hat und was fehlt. Nächstes Jahr gibt es neue Türchen 🎄
+</Bonus>
+
+<Aside type="tip" title="Grüße vom Nordpol">
+🦌 **Rudi:** „Pünktlich. Zum ersten Mal seit 1823. Ich bin … gerührt. Und jetzt lasst mich fliegen.“
+
+😈 **Krampus:** „Ich bin nicht reingekommen. Kein einziges Mal. Unverschämt. Nächstes Jahr komme ich wieder, und dann habe ich KI.“
+
+🎅 **Nikolaus:** „Dein Codewort war übrigens richtig. Ich hab's im Hash nachgeschaut.“
+
+🧝‍♀️ **Frida:** „Frohe Weihnachten, Wichtel. Und danke.“ ✨
+</Aside>
+
+<Portfolio text="Built and documented the North Pole Platform, an end-to-end portfolio project spanning a tested FastAPI service, Docker and CI/CD, Linux operations, infrastructure as code, network security, IoT telemetry over MQTT, observability and LLM-based agents, released as v1.0.0 with architecture diagrams as code." />

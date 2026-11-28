@@ -1,58 +1,371 @@
 ---
-title: "Observability"
-description: "Logs, Metriken, Dashboards – sehen, was in der Werkstatt passiert."
+title: Observability
+description: Logs, Metriken und Traces. Die wishlist-api meldet ihre Kennzahlen an Prometheus, Grafana macht daraus ein Dashboard, und du siehst Probleme, bevor die Kinder sie merken.
 techvent:
   day: 16
   area: devops
-  summary: "Logs, Metriken, Dashboards – sehen, was in der Werkstatt passiert."
+  summary: Logs, Metriken, Dashboards – sehen, was in der Werkstatt passiert.
   duration: 30
-  platformPiece: "Prometheus + Grafana-Dashboard"
-  prerequisites: [9, 15]
-  options: [host]
-  status: draft
+  platformPiece: /metrics, Prometheus und Grafana-Dashboard (observability/)
+  prerequisites: [9, 13]
+  status: ready
 ---
 
 import Briefing from '~/components/lesson/Briefing.astro';
 import Levels from '~/components/lesson/Levels.astro';
 import Level from '~/components/lesson/Level.astro';
-import Choice from '~/components/lesson/Choice.astro';
 import Check from '~/components/lesson/Check.astro';
 import Bonus from '~/components/lesson/Bonus.astro';
 import Portfolio from '~/components/lesson/Portfolio.astro';
-import { TabItem, Aside } from '@astrojs/starlight/components';
+import Term from '~/components/lesson/Term.astro';
+import { Aside, Steps } from '@astrojs/starlight/components';
 
 <Briefing from="Rudi">
-Logs, Metriken, Dashboards – sehen, was in der Werkstatt passiert.
+Gestern Abend hat die wishlist-api zwanzig Minuten lang für jeden Wunsch drei Sekunden gebraucht. Gemerkt hat es keiner von euch. Gemerkt haben es die Kinder. Und dann der Weihnachtsmann, als die Beschwerdebriefe kamen.
+
+Ich will ein Cockpit. Wie viele Anfragen, wie schnell, wie viele Fehler, und zwar **jetzt**, nicht morgen früh aus der Zeitung. Wenn ich nachts fliege, will ich auch nicht raten, ob unter mir noch alles läuft.
 </Briefing>
 
-<Aside type="caution" title="In Arbeit">
-Dieses Türchen wird gerade noch gebaut. Die Wichtel hämmern schon. 🔨
-</Aside>
+## 🧠 Konzept: Ins System hineinschauen
 
-## 🧠 Konzept
+**Monitoring** beantwortet Fragen, die du vorher kanntest: *Läuft der Server?* **Observability** geht weiter: Ein System ist beobachtbar, wenn du auch Fragen beantworten kannst, an die vorher niemand gedacht hat, etwa *„Warum sind nur die Anfragen aus Japan langsam?“* Dafür muss die Anwendung von sich aus Daten liefern.
 
-_(folgt)_
+### Die drei Säulen
 
-## 🛠️ Mission: Prometheus + Grafana-Dashboard
+| Säule | Was | Beispiel Nordpol | Stärke |
+|---|---|---|---|
+| **Logs** | Einzelne Ereignisse als Text | `POST /wishes 201 in 12 ms` | Details zu *einem* Vorfall |
+| **Metriken** | Zahlen über die Zeit | Anfragen pro Sekunde, Latenz | Trends, Alarme, billig zu speichern |
+| **Traces** | Weg *einer* Anfrage durch alle Dienste | API → Datenbank → MQTT | Wo genau geht die Zeit verloren? |
 
-<Choice kind="host">
-<TabItem label="Linux / VM">_(folgt)_</TabItem>
-<TabItem label="WSL2">_(folgt)_</TabItem>
-<TabItem label="Raspberry Pi">_(folgt)_</TabItem>
-</Choice>
+Heute bauen wir Metriken und strukturierte Logs. Traces lohnen sich, sobald mehrere Dienste miteinander reden (Stichwort *OpenTelemetry*, siehe Bonus).
+
+### Metriktypen
+
+| Typ | Verhalten | Beispiel |
+|---|---|---|
+| <Term tip="Ein Zähler, der nur steigt (oder beim Neustart auf 0 fällt). Interessant ist seine Steigung.">Counter</Term> | zählt nur hoch | `wishlist_http_requests_total` |
+| **Gauge** | aktueller Wert, rauf und runter | `wishlist_wishes{status="pending"}` |
+| **Histogram** | verteilt Messwerte auf Eimer (*buckets*) | `wishlist_http_request_duration_seconds` |
+
+Namenskonvention: Einheit im Namen (`_seconds`, `_bytes`), `_total` nur bei Countern.
+
+### Prometheus holt sich die Daten
+
+```text
+wishlist-api          Prometheus              Grafana
+GET /metrics ◀─pull─  alle 15 s abfragen  ◀── Dashboards,
+(Textformat)          als Zeitreihen         PromQL-Abfragen
+                      speichern
+```
+
+Prometheus arbeitet im **Pull-Modell**: Die API stellt unter `/metrics` ihre aktuellen Zahlen als Text bereit, Prometheus holt sie regelmäßig ab und speichert jede Kombination aus Name und <Term tip="Schlüssel-Wert-Paare an einer Metrik, z. B. method=&quot;GET&quot;. Jede neue Kombination ist eine eigene Zeitreihe.">Labels</Term> als eigene Zeitreihe. Ein Label wie `route="/wishes/{wish_id}"` ist gut. `path="/wishes/42"` dagegen erzeugt pro Wunsch eine neue Zeitreihe und bringt Prometheus irgendwann um. Das nennt man **Kardinalitätsexplosion**.
+
+### PromQL in drei Funktionen
+
+| Abfrage | Bedeutung |
+|---|---|
+| `rate(wishlist_http_requests_total[1m])` | Anfragen pro Sekunde, gemittelt über 1 Minute |
+| `sum by (route) (…)` | zusammenfassen, getrennt nach Route |
+| `histogram_quantile(0.95, …)` | Latenz, unter der 95 % aller Anfragen liegen (p95) |
+
+Für Webdienste gibt es eine einfache Faustregel, die **RED-Methode**: **R**ate (Anfragen pro Sekunde), **E**rrors (Fehlerquote), **D**uration (Latenz). Wer diese drei im Blick hat, sieht die meisten Probleme.
+
+### Strukturierte Logs
+
+`print("Wunsch angelegt")` ist schnell geschrieben, aber schwer auszuwerten. Ein Log als **JSON-Objekt pro Zeile** kann jedes Werkzeug durchsuchen und filtern:
+
+```json
+{"ts": "2026-12-16T09:12:03+0000", "level": "INFO", "msg": "request", "method": "POST", "route": "/wishes", "status": 201, "duration_ms": 11.8}
+```
+
+## 🛠️ Mission: Das Cockpit für Rudi
+
+Du brauchst den Stand von Türchen 9 (Container) und 13 (Netze). Wir bauen in drei Schritten: die API misst sich selbst, Prometheus sammelt, Grafana zeigt.
 
 <Levels>
 <Level kind="cookie">
-_(folgt)_
+
+<Steps>
+
+1. **Die Bibliothek.** Ergänze `wishlist-api/requirements.txt` um eine Zeile und installiere neu (mit aktivierter `.venv`):
+
+   ```text
+   prometheus-client>=0.20
+   ```
+
+   ```bash
+   pip install -r requirements-dev.txt
+   ```
+
+2. **Die API misst sich selbst.** Lege `wishlist-api/app/observability.py` an:
+
+   ```python title="wishlist-api/app/observability.py"
+   import json
+   import logging
+   import sqlite3
+   import time
+   from collections.abc import Callable
+
+   from fastapi import Depends, FastAPI, Request, Response
+   from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest
+
+   REQUESTS = Counter(
+       "wishlist_http_requests_total", "HTTP requests handled", ["method", "route", "status"]
+   )
+   LATENCY = Histogram(
+       "wishlist_http_request_duration_seconds", "Time spent handling a request", ["method", "route"]
+   )
+   WISHES = Gauge("wishlist_wishes", "Wishes in the database", ["status"])
+
+   logger = logging.getLogger("wishlist")
+
+
+   class JsonFormatter(logging.Formatter):
+       """One JSON object per line – easy to search and to parse for log tools."""
+
+       def format(self, record: logging.LogRecord) -> str:
+           entry = {
+               "ts": self.formatTime(record, "%Y-%m-%dT%H:%M:%S%z"),
+               "level": record.levelname,
+               "msg": record.getMessage(),
+           }
+           entry.update(getattr(record, "fields", {}))
+           return json.dumps(entry)
+
+
+   def setup_logging() -> None:
+       handler = logging.StreamHandler()
+       handler.setFormatter(JsonFormatter())
+       logger.handlers = [handler]
+       logger.setLevel(logging.INFO)
+       logger.propagate = False
+
+
+   def instrument(app: FastAPI, get_db: Callable) -> None:
+       setup_logging()
+
+       @app.middleware("http")
+       async def measure(request: Request, call_next):
+           start = time.perf_counter()
+           response = await call_next(request)
+           duration = time.perf_counter() - start
+           # The route *template* (/wishes/{wish_id}), not the real path (/wishes/42):
+           # otherwise every ID would create a new time series.
+           route = getattr(request.scope.get("route"), "path", "unmatched")
+           REQUESTS.labels(request.method, route, response.status_code).inc()
+           LATENCY.labels(request.method, route).observe(duration)
+           logger.info("request", extra={"fields": {
+               "method": request.method, "route": route,
+               "status": response.status_code, "duration_ms": round(duration * 1000, 1),
+           }})
+           return response
+
+       @app.get("/metrics", include_in_schema=False)
+       def metrics(conn: sqlite3.Connection = Depends(get_db)) -> Response:
+           WISHES.clear()
+           for row in conn.execute("SELECT status, COUNT(*) AS n FROM wishes GROUP BY status"):
+               WISHES.labels(row["status"]).set(row["n"])
+           return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+   ```
+
+   Die **Middleware** läuft um jede Anfrage herum: Sie misst die Zeit, zählt mit und schreibt eine JSON-Logzeile. Der Gauge wird erst beim Abholen von `/metrics` aus der Datenbank befüllt.
+
+3. **Einschalten.** In `app/main.py` importierst du die Funktion und rufst sie direkt unter der Zeile mit `DB = Annotated[…]` auf:
+
+   ```python title="wishlist-api/app/main.py"
+   from app.observability import instrument
+
+   # … get_db und DB wie bisher …
+   instrument(app, get_db)
+   ```
+
+   Starte die API (`uvicorn app.main:app --reload`), ruf ein paar Mal http://localhost:8000/wishes auf und schau dir dann die Rohdaten an:
+
+   ```bash
+   curl -s http://localhost:8000/metrics | grep wishlist_
+   ```
+
+   In PowerShell: `curl.exe -s http://localhost:8000/metrics | Select-String wishlist_`
+
+4. **Ein Test dazu.** `wishlist-api/tests/test_metrics.py`:
+
+   ```python title="wishlist-api/tests/test_metrics.py"
+   def test_metrics_counts_requests_by_route_template(client):
+       client.get("/wishes/1")
+       body = client.get("/metrics").text
+       assert 'route="/wishes/{wish_id}"' in body
+       assert 'route="/wishes/1"' not in body
+
+
+   def test_metrics_counts_wishes_by_status(client):
+       body = client.get("/metrics").text
+       assert 'wishlist_wishes{status="pending"} 3.0' in body
+   ```
+
+   `python -m pytest` muss weiterhin komplett grün sein.
+
+5. **Prometheus konfigurieren.** Lege `observability/prometheus.yml` an. `api:8000` ist der Service-Name aus deiner `compose.yml`:
+
+   ```yaml title="observability/prometheus.yml"
+   global:
+     scrape_interval: 15s
+
+   scrape_configs:
+     - job_name: wishlist-api
+       static_configs:
+         - targets: ["api:8000"]
+   ```
+
+6. **Grafana vorbereiten.** Grafana lässt sich komplett per Datei einrichten (*Provisioning*). Drei Dateien:
+
+   ```yaml title="observability/grafana/provisioning/datasources/prometheus.yml"
+   apiVersion: 1
+   datasources:
+     - name: Prometheus
+       uid: prometheus
+       type: prometheus
+       access: proxy
+       url: http://prometheus:9090
+       isDefault: true
+   ```
+
+   ```yaml title="observability/grafana/provisioning/dashboards/workshop.yml"
+   apiVersion: 1
+   providers:
+     - name: workshop
+       folder: North Pole
+       type: file
+       options:
+         path: /var/lib/grafana/dashboards
+   ```
+
+   ```json title="observability/grafana/dashboards/workshop.json"
+   {
+     "uid": "workshop",
+     "title": "North Pole Workshop",
+     "schemaVersion": 39,
+     "refresh": "10s",
+     "time": { "from": "now-15m", "to": "now" },
+     "panels": [
+       {
+         "type": "timeseries", "title": "Requests per second",
+         "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+         "targets": [{ "refId": "A", "legendFormat": "{{route}}",
+           "expr": "sum by (route) (rate(wishlist_http_requests_total[1m]))" }]
+       },
+       {
+         "type": "timeseries", "title": "Latency p95 (seconds)",
+         "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+         "targets": [{ "refId": "A", "legendFormat": "{{route}}",
+           "expr": "histogram_quantile(0.95, sum by (le, route) (rate(wishlist_http_request_duration_seconds_bucket[5m])))" }]
+       },
+       {
+         "type": "stat", "title": "Error rate (4xx + 5xx)",
+         "gridPos": { "x": 0, "y": 8, "w": 8, "h": 6 },
+         "fieldConfig": { "defaults": { "unit": "percentunit" } },
+         "targets": [{ "refId": "A",
+           "expr": "sum(rate(wishlist_http_requests_total{status=~\"4..|5..\"}[5m])) / sum(rate(wishlist_http_requests_total[5m]))" }]
+       },
+       {
+         "type": "bargauge", "title": "Wishes by status",
+         "gridPos": { "x": 8, "y": 8, "w": 16, "h": 6 },
+         "targets": [{ "refId": "A", "expr": "wishlist_wishes", "legendFormat": "{{status}}" }]
+       }
+     ]
+   }
+   ```
+
+7. **Ab in die Compose-Datei.** Ergänze zwei Services und zwei Volumes. Weil deine API seit Türchen 13 in eigenen Netzen hängt, müssen Prometheus und Grafana ins `frontend`-Netz, sonst finden sie `api` nicht:
+
+   ```yaml title="compose.yml"
+   services:
+     # … api, mqtt wie bisher …
+     prometheus:
+       image: prom/prometheus:v3.16.0
+       ports: ["9090:9090"]
+       volumes:
+         - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+         - prometheus-data:/prometheus
+       networks: [frontend]
+
+     grafana:
+       image: grafana/grafana:13.3.2
+       ports: ["3000:3000"]
+       environment:
+         GF_SECURITY_ADMIN_PASSWORD: rudolph
+       volumes:
+         - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+         - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+         - grafana-data:/var/lib/grafana
+       networks: [frontend]
+
+   volumes:
+     # … wishlist-data, mqtt-data …
+     prometheus-data:
+     grafana-data:
+   ```
+
+   ```bash
+   docker compose up -d --build
+   ```
+
+8. **Last erzeugen und zuschauen.** Schick ein paar hundert Anfragen, auch fehlerhafte:
+
+   ```bash
+   for i in $(seq 300); do curl -s -o /dev/null localhost:8000/wishes; curl -s -o /dev/null localhost:8000/wishes/9999; done
+   ```
+
+   In PowerShell: `1..300 | % { curl.exe -s -o NUL localhost:8000/wishes; curl.exe -s -o NUL localhost:8000/wishes/9999 }`
+
+   - **Prometheus:** http://localhost:9090 → *Status → Target health*. Steht `wishlist-api` auf **UP**? Probier unter *Query* die drei Abfragen aus dem Konzept.
+   - **Grafana:** http://localhost:3000 (Benutzer `admin`, Passwort `rudolph`) → *Dashboards → North Pole → North Pole Workshop*.
+   - **Logs:** `docker compose logs api --tail 5`. Da sind sie, deine JSON-Zeilen. Dazwischen stehen noch die Klartext-Zeilen, die uvicorn selbst schreibt (`INFO: … "GET /wishes HTTP/1.1" 200`). Wer nur JSON will, startet uvicorn mit `--no-access-log`.
+
+9. **Notizen.** Halte in `notes/day-16.md` fest: deine Anfragerate, die p95-Latenz von `/wishes` und die Fehlerquote, jeweils mit der PromQL-Abfrage (`rate(…)`, `histogram_quantile(…)`), die du dafür benutzt hast. Warum sind die Aufrufe von `/wishes/9999` Fehler, aber keine **Server**-Fehler?
+
+</Steps>
+
 </Level>
 <Level kind="tree">
-_(folgt)_
+
+Bau das Cockpit nach Anforderung, die Detailarbeit liegt bei dir:
+
+1. **`/metrics` in der API** mit `prometheus-client`: ein Counter für Anfragen (Labels Methode, Route-*Template*, Status), ein Histogram für die Latenz und ein Gauge für die Wünsche pro Status. Hinweis: Die Route-Vorlage steckt nach dem Request in `request.scope["route"].path`. Dazu mindestens ein Test, der die Kardinalitätsfalle abdeckt.
+2. **JSON-Logs** für jede Anfrage mit Methode, Route, Status und Dauer in Millisekunden.
+3. **Prometheus und Grafana** in `compose.yml` (Achtung: Netze von Türchen 13), Prometheus-Konfiguration in `observability/prometheus.yml`, Datenquelle per Provisioning unter `observability/grafana/provisioning/`.
+4. **Dein eigenes Dashboard:** Bau es in der Grafana-Oberfläche mit mindestens den drei RED-Panels (Rate, Errors, Duration), exportiere es als JSON (*Share → Export*) nach `observability/grafana/dashboards/` und lass Grafana es per Provisioning laden. Beweis: `docker compose down -v`, wieder `up`, das Dashboard ist noch da.
+5. **Notizen** in `notes/day-16.md`: deine PromQL-Abfragen, ein Screenshot oder eine Beschreibung des Dashboards unter Last, und eine Antwort auf die Frage, warum man `rate()` statt des rohen Counter-Werts plottet.
+
 </Level>
 <Level kind="reindeer">
-_(folgt)_
+
+Rudi will nicht auf ein Dashboard starren. Er will **geweckt werden**, wenn es brennt:
+
+- Alles aus der 🎄-Stufe
+- **MQTT-Bridge:** `observability/mqtt_exporter.py` abonniert `northpole/workshop/+/temperature` (Türchen 15) und stellt die Werte als Gauge `workshop_temperature_celsius{hall="…"}` auf einem eigenen Port bereit (`prometheus_client.start_http_server`). Als eigener Compose-Service, der sowohl den Broker als auch Prometheus erreicht, und als zweiter Scrape-Job
+- **Alert-Regeln** in `observability/alerts.yml`, eingebunden über `rule_files`:
+  - `WishlistHighErrorRate`: mehr als 5 % **5xx**-Antworten über 5 Minuten
+  - `WorkshopTooWarm`: eine Halle über 25 °C für mindestens 1 Minute (die Schokolade schmilzt!)
+  - Prüfe die Datei mit `promtool check rules` (im Prometheus-Image enthalten) und zeige, dass ein Alert in der Prometheus-Oberfläche unter *Alerts* auf **Firing** springt, wenn du per `mosquitto_pub` eine heiße Halle simulierst
+- **SLO:** Definiere in `notes/day-16.md` ein Service Level Objective für die API (z. B. „99 % der Anfragen unter 300 ms über 30 Tage“), die zugehörige PromQL-Abfrage und dein **Error Budget** in Minuten
+- Bonus-Constraint: Alertmanager als weiterer Service, der Alerts an einen Webhook schickt
+
 </Level>
 </Levels>
 
 <Check day={16}>
-- _(Kriterien folgen)_
+- Die API nutzt `prometheus_client` und liefert `/metrics`
+- `observability/prometheus.yml` scrapt den Service `api:8000`, `compose.yml` startet Prometheus und Grafana
+- `notes/day-16.md` enthält deine PromQL-Abfragen (`rate(…)`)
+- 🎄/🦌: Grafana-Datenquelle und ein Dashboard liegen als Dateien unter `observability/grafana/`
+- 🦌: `observability/mqtt_exporter.py` und Alert-Regeln in `observability/alerts.yml`
 </Check>
+
+<Bonus>
+- Schau dir mit [OpenTelemetry](https://opentelemetry.io/docs/languages/python/) an, wie Traces eine Anfrage über mehrere Dienste verfolgen
+- Sammle deine JSON-Logs mit [Grafana Loki](https://grafana.com/oss/loki/) und durchsuche sie im selben Grafana
+- Lies das Kapitel [Monitoring Distributed Systems](https://sre.google/sre-book/monitoring-distributed-systems/) aus dem Google-SRE-Buch, dort kommen die „Four Golden Signals“ her
+</Bonus>
+
+<Portfolio text="Instrumented a FastAPI service with Prometheus metrics (RED method, histograms, cardinality-safe labels) and structured JSON logging, provisioned Grafana dashboards as code and defined alerting rules and SLOs for the platform." />

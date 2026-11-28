@@ -24,7 +24,15 @@ Das Werkstatt-Repo ist **Englisch** (Code, Kommentare, Commits, READMEs), die Le
 | 13 | Netzplan & Firewall | `notes/day-13.md`, Netzwerke in `compose.yml`, 🦌 `infra/firewall/workshop.nft` |
 | 14 | Lichterkette | `firmware/lights/main.py` (+ `diagram.json` für Wokwi), `notes/day-14.md` |
 | 15 | Thermometer & MQTT | `firmware/thermometer/*.py`, 🎄 `firmware/thermometer/monitor.py`, `infra/mosquitto/mosquitto.conf`, `notes/day-15.md` |
-| 16–24 | noch offen | siehe [TOPICS.md](TOPICS.md) und vorläufige Checks in `techvent.py` |
+| 16 | Observability | `/metrics` in der API, `observability/prometheus.yml`, `observability/grafana/`, Services `prometheus`/`grafana` in `compose.yml`, `notes/day-16.md` |
+| 17 | Auth & Secrets | API-Key-Schutz für schreibende Endpunkte, `.env.example`, `notes/day-17.md` (OWASP-Checkliste) |
+| 18 | Kubernetes | `infra/k8s/*.yaml` (Namespace `northpole`) |
+| 19 | LLM-Klassifikator | `ai/llm.py` (Provider-Abstraktion), `ai/classifier/` |
+| 20 | RAG | `ai/rag/` |
+| 21 | Agent & MCP | `ai/agent/` (MCP-Server + Agent-Loop) |
+| 22 | Routenplaner | `algorithms/sleigh_router.py`, `algorithms/test_sleigh_router.py` |
+| 23 | Incident | `postmortems/2026-12-23-sleigh-outage.md` |
+| 24 | Portfolio | `docs/architecture.md` (Mermaid), überarbeitetes `README.md` |
 
 ## wishlist-api (Tag 5, 7, 8, 9, 10, 11, später 17)
 
@@ -69,3 +77,23 @@ wishlist-api/
 | `host` | `Linux / VM`, `WSL2`, `Raspberry Pi` |
 | `hw` | `ESP32`, `Raspberry Pi`, `Wokwi (Simulator)` |
 | `ai` | `Gemini API`, `Ollama (lokal)` (Tag 19–21; Code per Env `LLM_PROVIDER=gemini\|ollama` umschaltbar) |
+
+## Tag 16–24
+
+- **Observability** (Tag 16): Die API liefert `GET /metrics` im Prometheus-Format (Paket `prometheus-client` oder `prometheus-fastapi-instrumentator`, mindestens Request-Zähler und Latenz-Histogramm plus eine fachliche Metrik wie `wishlist_wishes_total`). `compose.yml` bekommt `prometheus` (`prom/prometheus`, Port 9090, Konfiguration `observability/prometheus.yml`) und `grafana` (`grafana/grafana`, Port 3000, Provisioning unter `observability/grafana/`). Logs strukturiert als JSON. 🦌: MQTT-Temperaturen aus Tag 15 als Metrik (kleiner Bridge-Exporter `observability/mqtt_exporter.py`) und eine Alert-Regel.
+- **Auth** (Tag 17): Schreibende Endpunkte (`POST`, `DELETE`, `PATCH`) verlangen den Header `X-API-Key`. Der Schlüssel kommt aus der Env-Variable `WISHLIST_API_KEY`, nie aus dem Code. `.env.example` liegt im Repo, `.env` ist ignoriert. Lesende Endpunkte bleiben offen. 🦌: OAuth2 Password Flow mit gehashten Passwörtern + JWT, Rate-Limiting, Security-Header, `pip-audit`/`bandit`.
+- **Kubernetes** (Tag 18): Manifeste in `infra/k8s/`: `namespace.yaml` (`northpole`), `deployment.yaml` (`wishlist-api`, Probes auf `/health`, Ressourcen-Limits), `service.yaml`, `configmap.yaml`, `secret.example.yaml` (API-Key). SQLite ⇒ **1 Replica** mit PVC, das ist eine bewusst thematisierte Grenze. Lokal mit **kind** (`Linux / VM`, `WSL2`) oder **k3s auf dem Raspberry Pi** (`Raspberry Pi`), über `<Choice kind="host">`.
+- **KI** (Tag 19–21): `ai/llm.py` kapselt den Provider. `LLM_PROVIDER=gemini|ollama`, Gemini über `GEMINI_API_KEY`, Ollama über `OLLAMA_HOST` (Default `http://localhost:11434`). Kleine Ollama-Modelle empfehlen, die auf normalen Rechnern laufen. Tag 19 `ai/classifier/` (brav/unartig als strukturierte JSON-Ausgabe), Tag 20 `ai/rag/` (Wichtel-Handbuch als Download, Embeddings, Cosinus-Ähnlichkeit, Antworten mit Quellen), Tag 21 `ai/agent/` (MCP-Server mit Tools für die wishlist-api, Agent-Loop mit Tool-Calling, Bestätigung vor schreibenden Aktionen).
+- **Routenplaner** (Tag 22): `algorithms/sleigh_router.py` mit Dijkstra (`heapq`), Graph als JSON-Download. 🦌: A* und Heuristik für die Rundreise (Nearest Neighbour + 2-opt), Laufzeitmessung.
+- **Incident** (Tag 23): Ein vorbereitetes, absichtlich kaputtes Szenario als Download (Compose-Setup) wird mit Logs, Metriken (Tag 16) und Shell-Werkzeugen untersucht. Ergebnis ist ein blameless Postmortem in `postmortems/`.
+- **Portfolio** (Tag 24): `docs/architecture.md` mit Mermaid-Diagramm der Gesamtplattform, README mit Architektur, Tech-Stack, Setup und Screenshots, Release-Tag `v1.0.0`.
+
+### Umsetzungsdetails Tag 16–24 (so in den Lektionen gebaut)
+
+- **Tag 16:** Code in `wishlist-api/app/observability.py` (Middleware mit Counter/Histogram, `/metrics`, JSON-Logger). Die fachliche Metrik ist eine Gauge `wishlist_wishes{status=…}` (ohne `_total`, das ist nach Konvention Countern vorbehalten). Prometheus und Grafana hängen im Netz `frontend` aus Tag 13. Grafana-Provisioning unter `observability/grafana/provisioning/`, Dashboards unter `observability/grafana/dashboards/*.json`. 🦌: `observability/mqtt_exporter.py` (Metrik `workshop_temperature_celsius`, hängt in `default` und `frontend`, weil `mqtt` nur im Default-Netz liegt) und `observability/alerts.yml`. Getestet mit Prometheus 3.16 und Grafana 13.3.
+- **Tag 17:** `wishlist-api/app/security.py` mit `APIKeyHeader` und `secrets.compare_digest`, fail-closed (503, wenn kein Key konfiguriert ist). `compose.yml` erzwingt den Key mit `${WISHLIST_API_KEY:?…}`. Notizen bewerten OWASP Top 10:2025 (A01–A10).
+- **Tag 18:** zusätzlich `infra/k8s/pvc.yaml` für SQLite. 🦌 Kustomize-Overlays. kind setzt NetworkPolicies nicht durch (kindnet), darauf weist die Lektion hin.
+- **Tag 19–21:** `ai/llm.py` nutzt das Paket **`openai`** gegen die OpenAI-kompatiblen Endpunkte von Gemini und Ollama (nur `base_url` und Key wechseln), `google-genai` ist nur Bonus. Modelle: Ollama `qwen3:4b-instruct` (Chat, ohne Thinking-Overhead) und `qwen3-embedding:0.6b`, Gemini `gemini-3.5-flash-lite` (Text) und `gemini-embedding-001` (Embeddings), stärker per `LLM_MODEL`. Temperatur wird nur gesendet, wenn explizit gesetzt (Gemini 3 empfiehlt 1.0). Thought Signatures: Tool-Calls werden komplett per `model_dump()` zurückgegeben. MCP SDK v2: `MCPServer` statt `FastMCP`, Client `mcp.Client`, stdio-Client braucht `env=dict(os.environ)`. Downloads: `files/letters.json` (12 Briefe mit Soll-Label, Nr. 10 ist eine Prompt Injection) und `files/elf-handbook.zip` (Handbuch, Englisch). **Der Gemini-Weg ist ungetestet** (kein API-Key).
+- **Tag 22:** Graph als Download `files/sleigh-routes.json` (23 Städte, 41 Kanten, alle Kanten ≥ Luftlinie ⇒ Haversine ist zulässige A*-Heuristik). Lernende legen ihn unter `data/sleigh-routes.json` ab.
+- **Tag 23:** Szenario `files/sleigh-outage.zip` (API + nginx-Gateway auf Port 8090). Hauptursache: `WISHLIST_DB` zeigt nicht auf den Volume-Pfad (Crash-Loop, 502). Zweite Ursache: vergessene Staging-`INVENTORY_URL` blockiert `/stats` 5 s (504 nach 3 s Gateway-Timeout). Ablenkung: eine MQTT-ERROR-Zeile bei jedem Start. Der Checker prüft die zweite Ursache über `contains_secret`.
+- **Tag 24:** Mermaid-Gesamtdiagramm (mit mermaid-cli validiert), README-Vorlage erhält die Fortschrittsmarker, Tag `v1.0.0`, ADRs unter `docs/adr/`, gitleaks (unter Git Bash `MSYS_NO_PATHCONV=1`). Dauer 45 Minuten.
