@@ -1,0 +1,30 @@
+name: 🐛 Fehler in einem Türchen
+description: Ein Befehl funktioniert nicht, etwas ist falsch erklärt oder ein Check schlägt zu Unrecht fehl.
+title: "[Türchen N] "
+labels: ["bug", "inhalt"]
+body:
+  - type: input
+    id: door
+    attributes:
+      label: Türchen
+      description: Welches Türchen und welche Stufe?
+      placeholder: "z. B. Türchen 9, 🎄 Tannenbaum"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: Was ist passiert?
+      description: Was hast du gemacht, was hast du erwartet, was kam stattdessen? Fehlermeldungen gern als Text einfügen.
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Umgebung
+      description: Betriebssystem, Shell bzw. Hardware/KI-Backend, falls relevant
+      placeholder: "z. B. Windows 11, PowerShell 7, Docker Desktop 4.x"
+  - type: textarea
+    id: fix
+    attributes:
+      label: Lösungsidee (optional)

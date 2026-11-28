@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 🎄 Techvent-Website
+    url: https://techvent.ludoo.dev
+    about: Hier findest du alle Türchen.
+  - name: 🧰 Werkstatt-Template
+    url: https://github.com/Ludoo0/techvent-werkstatt
+    about: Probleme mit dem Türchen-Check bitte trotzdem hier melden.

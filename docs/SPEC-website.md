@@ -22,7 +22,7 @@ Nicht-Ziele (v1): Accounts, Kommentare, Server-seitige Fortschrittsspeicherung, 
 | Fonts | Fontsource (self-hosted) | Keine Drittanbieter-Requests |
 | Client-JS | Vanilla TS in `<script>`-Tags | Kalender-Logik, Schnee, Fortschritt. Kein UI-Framework |
 | Package Manager | **Bun** (Runtime für Astro bleibt Node) | Schnell, `npm` als Fallback kompatibel |
-| Hosting | GitHub Pages via `withastro/action` | Kostenlos, passt zum Repo |
+| Hosting | Docker (nginx) auf Dokploy | Selbst gehostet, Auto-Deploy bei Push auf `main` |
 
 Projekt liegt in `site/`. `base` und `site` werden über Umgebungsvariablen gesetzt (`SITE_URL`, `BASE_PATH`), Default `/`.
 
@@ -177,7 +177,7 @@ Die Stufen-/Options-Wahl speichert Starlight über `syncKey` selbst. Die Logik l
 
 - **Primär: Docker/Dokploy.** `Dockerfile` im Repo-Root (Multi-Stage: Build mit Bun auf `node:24-slim`, Auslieferung mit `nginx:alpine`), Konfiguration in `deploy/nginx.conf`. Build-Argument `SITE_URL` setzt die öffentliche URL. Healthcheck unter `/healthz`. TLS übernimmt der Reverse Proxy von Dokploy
 - Lokal testen: `docker compose up --build` → http://localhost:8080
-- Alternativ GitHub Pages über `.github/workflows/deploy.yml` (nur manuell, braucht öffentliches Repo oder bezahlten Plan)
+- CI: `.github/workflows/ci.yml` baut die Seite bei jedem Push und Pull Request
 - Entwicklung: `cd site && bun install && bun run dev` (alternativ `npm install && npm run dev`)
 
 ## 11. Abnahmekriterien v1

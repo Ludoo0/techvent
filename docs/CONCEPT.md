@@ -102,7 +102,8 @@ Kursinhalt und eigene Arbeit sind getrennt. Ein Portfolio-Repo voller Kurstexte 
 techvent/
 ├── docs/          Konzept, Spec, Themen, Schul-Ergänzungen
 ├── site/          Astro + Starlight Website (Lektionen als MDX)
-└── .github/       Deploy auf GitHub Pages
+├── Dockerfile     Hosting per Docker/nginx (Dokploy)
+└── .github/       CI, Issue-Vorlagen
 ```
 
 ### B) `techvent-werkstatt`: GitHub-Template für Teilnehmende (Englisch)

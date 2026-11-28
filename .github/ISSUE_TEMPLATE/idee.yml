@@ -1,0 +1,21 @@
+name: 💡 Idee oder Verbesserung
+description: Ein neues Thema, eine bessere Erklärung oder ein Wunsch für die Website.
+labels: ["idee"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Deine Idee
+      description: Was möchtest du verbessern oder ergänzen, und warum?
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Betrifft
+      options:
+        - Inhalt eines Türchens
+        - Neues Thema / Bonus-Türchen
+        - Website (Design, Bedienung)
+        - Werkstatt-Template / Türchen-Check
+        - Sonstiges
