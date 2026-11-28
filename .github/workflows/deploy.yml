@@ -1,10 +1,12 @@
 name: Deploy website
 
+# Runs manually for now. Enable the push trigger once GitHub Pages is set up
+# (Settings → Pages → Source: GitHub Actions) and the project goes public.
 on:
-  push:
-    branches: [main]
-    paths: ['site/**', '.github/workflows/deploy.yml']
   workflow_dispatch:
+  # push:
+  #   branches: [main]
+  #   paths: ['site/**', '.github/workflows/deploy.yml']
 
 permissions:
   contents: read
@@ -23,6 +25,7 @@ jobs:
       - uses: withastro/action@v3
         with:
           path: site
+          node-version: 24
         env:
           SITE_URL: ${{ vars.SITE_URL }}
           BASE_PATH: ${{ vars.BASE_PATH }}

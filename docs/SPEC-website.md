@@ -111,7 +111,6 @@ Bereichsfarben (`src/data/areas.ts`), jeweils mit Emoji-Icon:
 | `open` | Datum > Tag, nicht erledigt | Normal, beim ersten Öffnen klappt die Tür auf und bleibt danach offen (gemerkt) | wie `today` |
 | `done` | in `localStorage` als erledigt | Tür offen, grüner Haken bzw. Goldstern, gewählte Stufe als Emoji | Klick → Lektion |
 
-- **Spoiler-Schalter** unter dem Kalender: „🔓 Alle Türchen öffnen (Spoiler)“. Gespeichert in `localStorage`, nur auf `locked` wirksam
 - **Test-Override:** URL-Parameter `?today=2026-12-10` simuliert ein Datum (nur für Entwicklung und Vorschau, nicht beworben)
 - Tastatur: Türchen sind `<a>`/`<button>`, Fokus-Ring in Gold, Enter öffnet
 
@@ -147,7 +146,7 @@ techvent: z.object({
 ### Aufbau
 
 1. **Lektions-Header** (Starlight-Override `PageTitle`): Türchen-Nummer als großes Badge, Titel, Chips (Bereich in Farbe, ⏱ Dauer, 🧱 Bauteil), Voraussetzungen als Links
-2. **Sperr-Banner**, falls das Türchen noch nicht offen ist: „Dieses Türchen öffnet sich am 9. Dezember.“ plus Button „Trotzdem lesen“. Der Inhalt ist darunter geblurrt, bis man klickt (Spoiler-Einstellung wird respektiert)
+2. **Sperr-Hinweis**, falls das Türchen noch nicht offen ist: „Dieses Türchen öffnet sich am 9. Dezember.“ Inhalt, Inhaltsverzeichnis und Navigation sind ausgeblendet. Ein Inline-Script setzt die Sperre synchron vor dem Rendern des Inhalts, damit nichts aufblitzt. Es gibt bewusst keinen Spoiler-Knopf (Hinweis: Der Inhalt steht trotzdem im statischen HTML, die Sperre ist also nur ein Sichtschutz)
 3. **Inhalt** (MDX) mit Komponenten:
 
 | Komponente | Zweck |
@@ -176,8 +175,7 @@ techvent: z.object({
 ```json
 {
   "done": { "1": { "level": "tree", "at": "2026-12-01T19:02:00Z" } },
-  "opened": [1, 2],
-  "spoilers": false
+  "opened": [1, 2]
 }
 ```
 
@@ -199,15 +197,17 @@ Die Stufen-/Options-Wahl speichert Starlight über `syncKey` selbst. Die Logik l
 
 ## 10. Deployment
 
-- `.github/workflows/deploy.yml`: Build mit `withastro/action` (`path: site`), Deploy über `actions/deploy-pages`
-- `SITE_URL`/`BASE_PATH` über Repository-Variablen
-- Lokal: `cd site && bun install && bun run dev` (alternativ `npm install && npm run dev`)
+- **Primär: Docker/Dokploy.** `Dockerfile` im Repo-Root (Multi-Stage: Build mit Bun auf `node:24-slim`, Auslieferung mit `nginx:alpine`), Konfiguration in `deploy/nginx.conf`. Build-Argument `SITE_URL` setzt die öffentliche URL. Healthcheck unter `/healthz`. TLS übernimmt der Reverse Proxy von Dokploy
+- Lokal testen: `docker compose up --build` → http://localhost:8080
+- Alternativ GitHub Pages über `.github/workflows/deploy.yml` (nur manuell, braucht öffentliches Repo oder bezahlten Plan)
+- Entwicklung: `cd site && bun install && bun run dev` (alternativ `npm install && npm run dev`)
 
 ## 11. Abnahmekriterien v1
 
 - [ ] `bun run build` ohne Fehler und Warnungen zum Schema
 - [ ] Landing zeigt 24 Türchen in fester gemischter Reihenfolge mit korrekten Größen
 - [ ] Mit `?today=2026-12-10`: Türchen 1–9 offen, 10 = heute, 11–24 gesperrt
+- [ ] Gesperrte Lektion zeigt beim ersten Paint nur den Sperr-Hinweis (kein Aufblitzen)
 - [ ] Ohne Override am 28.11.: alle gesperrt, Countdown korrekt, CTA führt zu `/start/`
 - [ ] Türchen-Öffnen-Animation läuft und entfällt bei reduced motion
 - [ ] „Erledigt“ auf Tag 1 → Haken und Stufe im Kalender, Schlitten-Fortschritt bewegt sich

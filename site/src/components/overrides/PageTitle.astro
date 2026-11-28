@@ -55,39 +55,34 @@ const kindLabel = { build: '🛷 Bau-Tag', nikolaus: '🎅 Nikolaus', finale: '�
 				)}
 			</div>
 		</header>
-		<div class="tv-lock" hidden>
+		<div class="tv-lock" role="status">
 			<div class="lock-card">
 				<span class="lock-icon" aria-hidden="true">🔒</span>
 				<div>
 					<p class="lock-title">Dieses Türchen öffnet sich am {tv.day}. Dezember {SEASON_YEAR}.</p>
-					<p class="lock-text">Kein Spicken, Wichtel! … oder doch?</p>
+					<p class="lock-text">Kein Spicken, Wichtel! Bis dahin wartet hier eine Überraschung auf dich. 🎁</p>
 				</div>
-				<button type="button" class="peek">Trotzdem lesen</button>
 			</div>
 		</div>
+		<script is:inline define:vars={{ day: tv.day, year: SEASON_YEAR }}>
+			// Läuft synchron, bevor der Lektionsinhalt geparst wird: verhindert das Aufblitzen gesperrter Türchen.
+			(function () {
+				var key = 'techvent:today';
+				var param = new URLSearchParams(location.search).get('today');
+				if (param === 'reset') sessionStorage.removeItem(key);
+				else if (param && /^\d{4}-\d{2}-\d{2}$/.test(param)) sessionStorage.setItem(key, param);
+				var t = sessionStorage.getItem(key);
+				if (!t) {
+					var p = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+					var get = function (n) { return p.find(function (x) { return x.type === n; }).value; };
+					t = get('year') + '-' + get('month') + '-' + get('day');
+				}
+				var open = year + '-12-' + String(day).padStart(2, '0');
+				if (t < open) document.documentElement.setAttribute('data-tv-locked', '');
+			})();
+		</script>
 	)
 }
-
-<script>
-	import { doorState } from '../../lib/dates';
-	import { load } from '../../lib/progress';
-
-	const head = document.querySelector<HTMLElement>('.tv-lesson-head');
-	const lock = document.querySelector<HTMLElement>('.tv-lock');
-	if (head && lock) {
-		const day = Number(head.dataset.day);
-		const peeked = sessionStorage.getItem(`techvent:peek:${day}`);
-		if (doorState(day) === 'locked' && !load().spoilers && !peeked) {
-			lock.hidden = false;
-			document.documentElement.setAttribute('data-tv-locked', '');
-			lock.querySelector('.peek')?.addEventListener('click', () => {
-				sessionStorage.setItem(`techvent:peek:${day}`, '1');
-				lock.hidden = true;
-				document.documentElement.removeAttribute('data-tv-locked');
-			});
-		}
-	}
-</script>
 
 <style>
 	.tv-lesson-head {
@@ -191,6 +186,7 @@ const kindLabel = { build: '🛷 Bau-Tag', nikolaus: '🎅 Nikolaus', finale: '�
 		text-underline-offset: 0.2em;
 	}
 	.tv-lock {
+		display: none;
 		margin-top: 1.5rem;
 		position: relative;
 		z-index: 2;
@@ -204,6 +200,9 @@ const kindLabel = { build: '🛷 Bau-Tag', nikolaus: '🎅 Nikolaus', finale: '�
 		background: var(--sl-color-gray-6);
 		border: 1px solid var(--sl-color-accent);
 		box-shadow: 0 0 0 4px color-mix(in srgb, var(--sl-color-accent) 14%, transparent);
+	}
+	:global(html[data-tv-locked]) .tv-lock {
+		display: block;
 	}
 	.lock-icon {
 		font-size: 1.8rem;
@@ -220,20 +219,6 @@ const kindLabel = { build: '🛷 Bau-Tag', nikolaus: '🎅 Nikolaus', finale: '�
 		margin: 0.1rem 0 0;
 		font-size: var(--sl-text-sm);
 		color: var(--sl-color-gray-3);
-	}
-	.peek {
-		font: inherit;
-		font-weight: 600;
-		font-size: var(--sl-text-sm);
-		padding: 0.55rem 0.9rem;
-		border-radius: 0.6rem;
-		border: 1px solid var(--sl-color-gray-5);
-		background: var(--sl-color-black);
-		color: var(--sl-color-white);
-		cursor: pointer;
-	}
-	.peek:hover {
-		border-color: var(--sl-color-accent);
 	}
 	@media (max-width: 40rem) {
 		.tv-lesson-head {

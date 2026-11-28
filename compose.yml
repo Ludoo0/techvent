@@ -1,0 +1,11 @@
+# Lokal testen: docker compose up --build  →  http://localhost:8080
+services:
+  techvent:
+    build:
+      context: .
+      args:
+        SITE_URL: ${SITE_URL:-http://localhost:8080}
+    image: techvent:latest
+    ports:
+      - "8080:80"
+    restart: unless-stopped

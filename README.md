@@ -22,6 +22,16 @@ bun run dev        # oder: npm run dev  →  http://localhost:4321
 
 Zum Testen eines Datums: `http://localhost:4321/?today=2026-12-10` (zurücksetzen mit `?today=reset`).
 
+## Hosting (Docker / Dokploy)
+
+Das `Dockerfile` im Repo-Root baut die Seite und liefert sie mit nginx aus.
+
+```bash
+docker compose up --build          # → http://localhost:8080
+```
+
+In **Dokploy**: Anwendung aus dem Git-Repo anlegen, Build-Typ *Dockerfile* (Pfad `Dockerfile`, Kontext `/`), Container-Port **80**, Domain hinzufügen. Optional als Build-Argument `SITE_URL=https://deine-domain.de` setzen (für Sitemap und Canonical-Links).
+
 ## Lizenz
 
 Inhalte: [CC BY-SA 4.0](LICENSE-CONTENT.md) · Code: [MIT](LICENSE)

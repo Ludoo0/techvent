@@ -1,54 +1,169 @@
 ---
-title: "Git & GitHub"
-description: "Commits, Branches, Pull Requests – du richtest deine eigene Werkstatt ein."
+title: Git & GitHub
+description: Commits, Branches und Pull Requests. Du richtest deine Werkstatt ein und lernst, wie Teams gemeinsam an Code arbeiten, ohne sich gegenseitig zu überschreiben.
 techvent:
   day: 2
   area: devops
-  summary: "Commits, Branches, Pull Requests – du richtest deine eigene Werkstatt ein."
+  summary: Commits, Branches, Pull Requests – du richtest deine eigene Werkstatt ein.
   duration: 30
-  platformPiece: "Eigenes Werkstatt-Repo aus dem Template, erster Pull Request"
+  platformPiece: Werkstatt-Repo mit sauberer Historie und erstem Pull Request
   prerequisites: [1]
-  options: []
-  status: draft
+  status: ready
 ---
 
 import Briefing from '~/components/lesson/Briefing.astro';
 import Levels from '~/components/lesson/Levels.astro';
 import Level from '~/components/lesson/Level.astro';
-import Choice from '~/components/lesson/Choice.astro';
 import Check from '~/components/lesson/Check.astro';
 import Bonus from '~/components/lesson/Bonus.astro';
 import Portfolio from '~/components/lesson/Portfolio.astro';
-import { TabItem, Aside } from '@astrojs/starlight/components';
+import Term from '~/components/lesson/Term.astro';
+import { Aside, Steps } from '@astrojs/starlight/components';
 
 <Briefing from="Frida">
-Commits, Branches, Pull Requests – du richtest deine eigene Werkstatt ein.
+Dein Report von gestern war großartig. Leider hat ihn Wichtel Bodo heute Morgen versehentlich mit seiner Einkaufsliste überschrieben. 🙈 Letztes Jahr ist uns dasselbe mit der Rentier-Flugroute passiert, und niemand wusste mehr, welche Version die richtige war.
+
+Ab heute gilt: **Alles, was in der Werkstatt entsteht, kommt unter Versionskontrolle.** Jede Änderung nachvollziehbar, jede Version wiederherstellbar, und niemand überschreibt mehr die Arbeit eines anderen.
 </Briefing>
 
-<Aside type="caution" title="In Arbeit">
-Dieses Türchen wird gerade noch gebaut. Die Wichtel hämmern schon. 🔨
+## 🧠 Konzept: Versionskontrolle mit Git
+
+**Git** ist eine Zeitmaschine für Ordner. Statt `report_final_v2_WIRKLICH_FINAL.md` speicherst du **Schnappschüsse** deines Projekts, sogenannte <Term tip="Ein gespeicherter Zustand aller Dateien zu einem Zeitpunkt, mit Autor, Datum, Nachricht und eindeutiger ID (Hash).">Commits</Term>. Jeder Commit kennt seinen Vorgänger. So entsteht eine Kette, die Historie.
+
+### Die drei Bereiche
+
+Git unterscheidet drei Orte, an denen deine Änderungen leben können:
+
+```text
+ Arbeitsverzeichnis ──git add──▶ Staging Area ──git commit──▶ Repository (.git)
+ (was du gerade                  („das kommt in den           (die Historie,
+  bearbeitest)                    nächsten Schnappschuss“)     sicher gespeichert)
+```
+
+Die **Staging Area** ist wie ein Paket, das du packst, bevor du es verschickst. Du entscheidest genau, welche Änderungen zusammen in einen Commit gehören.
+
+### Branches: parallele Welten
+
+Ein <Term tip="Ein beweglicher Zeiger auf einen Commit. Neue Commits schieben den Zeiger weiter.">Branch</Term> ist nur ein Zeiger auf einen Commit. Du kannst also für jede Aufgabe einen eigenen Branch anlegen, dort in Ruhe arbeiten und erst am Ende zusammenführen (**merge**):
+
+```text
+main:        A ── B ─────────── E   (Merge)
+                   \           /
+day-02-notes:       C ──── D ─┘
+```
+
+`main` bleibt dabei die ganze Zeit stabil. Genau so arbeiten professionelle Teams.
+
+### Git ≠ GitHub
+
+| | Git | GitHub |
+|---|---|---|
+| Was? | Programm auf deinem Rechner | Plattform im Internet |
+| Wofür? | Versionen verwalten, lokal und offline | Repos teilen, Pull Requests, Reviews, CI |
+| Alternativen | – | GitLab, Codeberg, Bitbucket |
+
+Ein **Pull Request (PR)** ist die höfliche Frage: *„Ich habe auf meinem Branch etwas gebaut, darf das in `main`?“* Andere können den Code ansehen, kommentieren und freigeben. Das ist der wichtigste Mechanismus für Qualität in Software-Teams.
+
+<Aside type="tip" title="Gute Commit-Nachrichten">
+Eine Commit-Nachricht beantwortet: *Was ändert dieser Commit, und warum?* Viele Teams nutzen [Conventional Commits](https://www.conventionalcommits.org/de/): `feat: add wishlist report`, `fix: handle empty lines`, `docs: add day 2 notes`. Dein Werkstatt-Repo ist auf Englisch, also auch deine Commits.
 </Aside>
 
-## 🧠 Konzept
+## 🛠️ Mission: Die Werkstatt unter Versionskontrolle
 
-_(folgt)_
-
-## 🛠️ Mission: Eigenes Werkstatt-Repo aus dem Template, erster Pull Request
-
-
+Falls noch nicht geschehen: Leg deine Werkstatt wie an [Tag 0](../../start/) beschrieben an und kopiere deine Ergebnisse von gestern hinein.
 
 <Levels>
 <Level kind="cookie">
-_(folgt)_
+
+<Steps>
+
+1. **Sag Git, wer du bist.** Das steht später in jedem Commit:
+
+   ```bash
+   git config --global user.name "Dein Name"
+   git config --global user.email "deine@mail.de"
+   ```
+
+2. **Schau dich um.** Diese drei Befehle wirst du ab jetzt ständig brauchen:
+
+   ```bash
+   git status          # Was hat sich geändert?
+   git log --oneline   # Welche Commits gibt es?
+   git diff            # Was genau hat sich geändert?
+   ```
+
+3. **Erster eigener Commit.** Lege die Notizen von gestern ab (oder erstelle sie neu):
+
+   ```bash
+   git add notes/day-01.md
+   git commit -m "docs: add day 1 wishlist report"
+   ```
+
+   Ruf danach `git log --oneline` auf. Da ist dein Commit!
+
+4. **Ein Branch für heute.** Erstelle einen Branch und schreib deine Notizen zu Tag 2:
+
+   ```bash
+   git switch -c day-02-notes
+   ```
+
+   Lege `notes/day-02.md` an und beschreibe in eigenen Worten (gern auf Englisch): Was ist ein Commit, was ein Branch, was ein Pull Request?
+
+   ```bash
+   git add notes/day-02.md
+   git commit -m "docs: add day 2 notes on git basics"
+   git push -u origin day-02-notes
+   ```
+
+5. **Dein erster Pull Request.** Git zeigt dir nach dem Push einen Link an. Öffne ihn (oder geh auf GitHub zu deinem Repo → *Compare & pull request*), gib dem PR einen Titel und eine kurze Beschreibung und klicke auf **Create pull request**. Danach **Merge pull request** und lokal:
+
+   ```bash
+   git switch main
+   git pull
+   ```
+
+</Steps>
+
 </Level>
 <Level kind="tree">
-_(folgt)_
+
+Spiel einen echten Team-Workflow durch, inklusive des Moments, vor dem alle Angst haben:
+
+1. Arbeite in einem Feature-Branch `day-02-notes` und erstelle **mindestens drei Commits** im [Conventional-Commits](https://www.conventionalcommits.org/de/)-Format.
+2. **Provoziere einen Merge-Konflikt:** Ändere dieselbe Zeile in `notes/day-02.md` einmal auf `main` (direkt auf GitHub über den Stift-Button) und einmal in deinem Branch. Merge `main` in deinen Branch, löse den Konflikt im Editor und committe die Lösung.
+3. Öffne einen **Pull Request** mit einer Beschreibung (*What? Why? How to test?*) und merge ihn.
+4. Dokumentiere in `notes/day-02.md`: Wie sah der Konflikt aus (`<<<<<<<`, `=======`, `>>>>>>>`), und wie hast du ihn gelöst?
+
+<Aside type="note" title="Hinweis">
+`git log --oneline --graph --all` zeichnet dir die Branches als Baum. Lass den Befehl nach jedem Schritt laufen und beobachte, was passiert.
+</Aside>
+
 </Level>
 <Level kind="reindeer">
-_(folgt)_
+
+Rudi will, dass `main` **nie wieder kaputtgeht**. Richte die Werkstatt so ein, wie es ein professionelles Team tun würde:
+
+- **Branch-Schutz:** Lege für `main` ein [Ruleset](https://docs.github.com/de/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets) an: keine direkten Pushes, Änderungen nur per Pull Request, linear history
+- **Signierte Commits:** Signiere deine Commits mit einem SSH-Key (`gpg.format ssh`), sodass GitHub sie als *Verified* anzeigt
+- **Git-Hooks:** Lege einen versionierten `pre-commit`-Hook in `.githooks/` an (aktivieren mit `git config core.hooksPath .githooks`), der vor jedem Commit `./techvent check 1` laufen lässt und den Commit bei Fehlern abbricht
+- Alle Commits des Tages im Conventional-Commits-Format, der PR mit Beschreibung
+
+**Für die Notizen:** Merge, Squash-Merge oder Rebase? Beschreibe in `notes/day-02.md`, welche Strategie du für die Werkstatt wählst und warum, und welche Nachteile du in Kauf nimmst.
+
 </Level>
 </Levels>
 
 <Check day={2}>
-- _(Kriterien folgen)_
+- `notes/day-02.md` existiert
+- Deine Werkstatt hat mindestens 3 Commits
+- 🎄/🦌: mindestens 3 Commits im Conventional-Commits-Format (`feat:`, `fix:`, `docs:` …)
+- 🦌: ein versionierter Git-Hook in `.githooks/`
 </Check>
+
+<Bonus>
+- Mit `git reflog` findest du fast alles wieder, sogar Commits, die du „gelöscht“ hast
+- Spiel [Learn Git Branching](https://learngitbranching.js.org/?locale=de_DE) durch, eine interaktive Visualisierung im Browser
+- Find mit `git bisect` heraus, welcher Commit einen Fehler eingeführt hat. Das ist binäre Suche über die Historie
+</Bonus>
+
+<Portfolio text="Set up a Git-based workflow with feature branches, Conventional Commits, pull requests and protected main branch rules, including resolving merge conflicts and enforcing checks via versioned Git hooks." />

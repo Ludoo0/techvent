@@ -80,14 +80,9 @@
 	font-weight: 600;
 }
 
-/* Gesperrtes Türchen: Inhalt geblurrt, bis man „Trotzdem lesen“ klickt */
-html[data-tv-locked] .sl-markdown-content {
-	filter: blur(9px);
-	user-select: none;
-	pointer-events: none;
-	max-height: 70vh;
-	overflow: hidden;
-	mask-image: linear-gradient(to bottom, black 40%, transparent);
+/* Gesperrtes Türchen: Inhalt, Inhaltsverzeichnis und Navigation ausblenden (Attribut setzt ein Inline-Script vor dem Rendern) */
+html[data-tv-locked] :is(.sl-markdown-content, .right-sidebar-panel, starlight-toc, mobile-starlight-toc, .tv-pager) {
+	display: none !important;
 }
 
 /* Stufen-Tabs groß und freundlich */

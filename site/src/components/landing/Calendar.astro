@@ -13,11 +13,6 @@ const ordered = calendarOrder.map((n) => getDay(n)!);
 				<h2 class="section-title" id="kalender-title">Der Kalender</h2>
 				<p class="section-lead">Jeden Morgen öffnet sich ein neues Türchen. Dahinter: ein Briefing vom Oberwichtel, ein Konzept und eine Mission für deine Werkstatt.</p>
 			</div>
-			<label class="spoiler">
-				<input type="checkbox" id="spoiler-toggle" />
-				<span class="switch" aria-hidden="true"></span>
-				<span>Alle Türchen öffnen <small>(Spoiler)</small></span>
-			</label>
 		</div>
 
 		<div class="board">
@@ -38,10 +33,9 @@ const ordered = calendarOrder.map((n) => getDay(n)!);
 
 <script>
 	import { doorState, formatDoorDate } from '../../lib/dates';
-	import { load, markOpened, setSpoilers, levels, PROGRESS_EVENT } from '../../lib/progress';
+	import { load, markOpened, levels, PROGRESS_EVENT } from '../../lib/progress';
 
 	const doors = [...document.querySelectorAll<HTMLAnchorElement>('.door')];
-	const toggle = document.getElementById('spoiler-toggle') as HTMLInputElement;
 	const toast = document.querySelector<HTMLElement>('.calendar-section .toast')!;
 	const lockedMessages = ['Noch nicht! Geduld, Wichtel. 🧝', 'Finger weg, das ist für später! 🎁', 'Rudi bewacht dieses Türchen. 🦌', 'Frida sagt: Nein. ❄️'];
 
@@ -55,11 +49,9 @@ const ordered = calendarOrder.map((n) => getDay(n)!);
 
 	const render = () => {
 		const s = load();
-		toggle.checked = s.spoilers;
 		for (const door of doors) {
 			const day = Number(door.dataset.day);
-			let state: string = doorState(day);
-			if (state === 'locked' && s.spoilers) state = 'open';
+			const state = doorState(day);
 			door.dataset.state = state;
 			const done = s.done[day];
 			door.toggleAttribute('data-done', Boolean(done));
@@ -96,7 +88,6 @@ const ordered = calendarOrder.map((n) => getDay(n)!);
 		});
 	}
 
-	toggle.addEventListener('change', () => setSpoilers(toggle.checked));
 	window.addEventListener(PROGRESS_EVENT, render);
 	render();
 </script>
@@ -179,55 +170,6 @@ const ordered = calendarOrder.map((n) => getDay(n)!);
 		.cell.size-w {
 			grid-column: span 1;
 		}
-	}
-
-	.spoiler {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.65rem;
-		font-size: 0.92rem;
-		color: var(--tv-frost);
-		cursor: pointer;
-		user-select: none;
-	}
-	.spoiler small {
-		color: var(--tv-frost-dim);
-	}
-	.spoiler input {
-		position: absolute;
-		opacity: 0;
-		pointer-events: none;
-	}
-	.switch {
-		position: relative;
-		width: 2.6rem;
-		height: 1.5rem;
-		border-radius: 99px;
-		background: var(--tv-night-700);
-		border: 1px solid rgb(169 184 224 / 0.25);
-		transition: background 0.25s;
-	}
-	.switch::after {
-		content: '';
-		position: absolute;
-		top: 50%;
-		left: 0.2rem;
-		width: 1.05rem;
-		height: 1.05rem;
-		border-radius: 50%;
-		background: var(--tv-snow);
-		transform: translateY(-50%);
-		transition: transform 0.3s var(--tv-ease-spring);
-	}
-	.spoiler input:checked + .switch {
-		background: var(--tv-berry);
-	}
-	.spoiler input:checked + .switch::after {
-		transform: translate(1.05rem, -50%);
-	}
-	.spoiler input:focus-visible + .switch {
-		outline: 2px solid var(--tv-gold);
-		outline-offset: 3px;
 	}
 
 	.legend {

@@ -1,15 +1,15 @@
 ---
-title: "Wie das Internet funktioniert"
-description: "IP, DNS, TCP und Ports: Wir verfolgen den Weg eines Wunschzettels."
+title: Wie das Internet funktioniert
+description: IP-Adressen, DNS, TCP und Ports. Wir verfolgen den Weg eines Wunschzettels vom Kinderzimmer bis zum Nordpol.
 techvent:
   day: 3
   area: network
-  summary: "IP, DNS, TCP und Ports: Wir verfolgen den Weg eines Wunschzettels."
+  summary: IP, DNS, TCP und Ports – wir verfolgen den Weg eines Wunschzettels.
   duration: 30
-  platformPiece: "Netzwerk-Notiz mit dig/traceroute-Analyse"
+  platformPiece: Netzwerk-Analyse in notes/day-03.md
   prerequisites: [1]
-  options: []
-  status: draft
+  options: [shell]
+  status: ready
 ---
 
 import Briefing from '~/components/lesson/Briefing.astro';
@@ -19,36 +19,142 @@ import Choice from '~/components/lesson/Choice.astro';
 import Check from '~/components/lesson/Check.astro';
 import Bonus from '~/components/lesson/Bonus.astro';
 import Portfolio from '~/components/lesson/Portfolio.astro';
-import { TabItem, Aside } from '@astrojs/starlight/components';
+import Term from '~/components/lesson/Term.astro';
+import { Aside, Steps, TabItem } from '@astrojs/starlight/components';
 
 <Briefing from="Frida">
-IP, DNS, TCP und Ports: Wir verfolgen den Weg eines Wunschzettels.
+Große Neuigkeit: Der Nordpol geht online! Ab nächstem Jahr sollen Kinder ihre Wünsche per Internet schicken statt per Brieftaube. Der Weihnachtsmann hat nur eine Frage, und die kann hier niemand beantworten:
+
+*„Wie findet so ein Wunsch eigentlich den Weg von einem Kinderzimmer in Bremen zu uns an den Nordpol?“*
+
+Finde es heraus, Wichtel. Und schreib es so auf, dass auch der Weihnachtsmann es versteht.
 </Briefing>
 
-<Aside type="caution" title="In Arbeit">
-Dieses Türchen wird gerade noch gebaut. Die Wichtel hämmern schon. 🔨
-</Aside>
+## 🧠 Konzept: Vom Kinderzimmer zum Nordpol
 
-## 🧠 Konzept
+Das Internet ist kein einzelnes Netz, sondern ein **Netz aus Netzen**: Zehntausende Netze von Providern, Firmen und Universitäten, verbunden durch Router, die Pakete Schritt für Schritt weiterreichen. Wie ein Brief, der von Postamt zu Postamt wandert.
 
-_(folgt)_
+### Schichten: jede kümmert sich um eine Sache
 
-## 🛠️ Mission: Netzwerk-Notiz mit dig/traceroute-Analyse
+| Schicht | Aufgabe | Beispiele |
+|---|---|---|
+| **4 · Anwendung** | *Was* wird gesagt? | HTTP, DNS, SSH, SMTP |
+| **3 · Transport** | An welches Programm? Zuverlässig oder schnell? | TCP, UDP (+ Ports) |
+| **2 · Internet** | An welchen Rechner, auf welchem Weg durch die Netze? | IP (v4, v6) |
+| **1 · Netzzugang** | Über welches Kabel, welchen Funk? | Ethernet, WLAN, 5G |
 
+Jede Schicht verpackt die Daten der Schicht darüber in einen eigenen Umschlag, wie eine russische Matroschka. Das vollständige Modell mit sieben Schichten heißt **OSI-Modell**. Die vier Schichten oben (TCP/IP-Modell) beschreiben, wie das Internet tatsächlich gebaut ist.
 
+### IP-Adressen: die Hausnummern
+
+Jedes Gerät im Netz hat eine <Term tip="Internet-Protocol-Adresse. IPv4 sieht aus wie 192.168.1.20, IPv6 wie 2001:db8::1.">IP-Adresse</Term>. Zu Hause hast du meist eine **private** Adresse (`192.168.x.x`, `10.x.x.x`), die nur in deinem Heimnetz gilt. Dein Router übersetzt sie per **NAT** in die **öffentliche** Adresse deines Anschlusses. IPv4 hat nur ~4,3 Milliarden Adressen, das ist zu wenig für die Welt. Deshalb gibt es **IPv6** mit 2¹²⁸ Adressen.
+
+### DNS: das Telefonbuch des Internets
+
+Menschen merken sich Namen (`github.com`), Computer brauchen Nummern (`140.82.121.4`). Das **Domain Name System** übersetzt:
+
+```text
+Dein Rechner: "Wo ist github.com?"
+  └─▶ Resolver (Router / Provider), nicht im Cache? Er fragt der Reihe nach:
+        1. Root-Server     →  "Frag die .com-Server"
+        2. .com-Server     →  "Frag ns-…github.com"
+        3. GitHubs DNS     →  "140.82.121.4"  (TTL 60 s)
+```
+
+Die Antwort wird für die Dauer der <Term tip="Time To Live: wie lange eine Antwort im Cache bleiben darf, bevor neu gefragt wird.">TTL</Term> zwischengespeichert. Darum dauert es manchmal, bis DNS-Änderungen „überall“ angekommen sind.
+
+### TCP, UDP und Ports
+
+Die IP-Adresse bringt ein Paket zum richtigen **Rechner**. Der <Term tip="Eine Nummer von 0 bis 65535, die einen Dienst auf einem Rechner adressiert. 443 = HTTPS, 22 = SSH, 53 = DNS.">Port</Term> bringt es zum richtigen **Programm**, wie die Zimmernummer im Hotel.
+
+- **TCP** ist wie ein Einschreiben: Verbindung aufbauen (*3-Way-Handshake*: SYN → SYN-ACK → ACK), alles kommt vollständig und in der richtigen Reihenfolge an. Benutzt von HTTP, SSH und E-Mail.
+- **UDP** ist wie eine Postkarte: einfach abschicken, schnell, aber ohne Garantie. Benutzt von DNS, Videocalls und Spielen.
+
+Und der Weg? Jeder Router schaut auf die Ziel-IP und reicht das Paket einen **Hop** weiter. Ein Zähler (*TTL* im IP-Paket) wird bei jedem Hop um 1 verringert. Bei 0 wird das Paket verworfen, damit nichts ewig im Kreis läuft. Genau diesen Trick nutzt `traceroute`.
+
+## 🛠️ Mission: Der Weg des Wunschzettels
+
+Als „Nordpol“ dient uns heute `github.com`, dort wohnt schließlich deine Werkstatt. Sammle alle Ergebnisse in `notes/day-03.md`.
+
+<Choice kind="shell">
+<TabItem label="Bash">
+| Aufgabe | Befehl |
+|---|---|
+| Eigene IP (lokal) | `ip addr` (Linux) · `ifconfig` (macOS) |
+| DNS-Abfrage | `dig github.com` · `nslookup github.com` |
+| Erreichbarkeit | `ping -c 4 github.com` |
+| Route | `traceroute github.com` (ggf. `sudo apt install traceroute`) |
+| Offene Verbindungen | `ss -tunap` (Linux) · `netstat -an` (macOS) |
+</TabItem>
+<TabItem label="PowerShell">
+| Aufgabe | Befehl |
+|---|---|
+| Eigene IP (lokal) | `Get-NetIPAddress -AddressFamily IPv4` · `ipconfig` |
+| DNS-Abfrage | `Resolve-DnsName github.com` · `nslookup github.com` |
+| Erreichbarkeit | `Test-Connection github.com -Count 4` · `ping github.com` |
+| Route | `tracert github.com` |
+| Offene Verbindungen | `Get-NetTCPConnection -State Established` |
+</TabItem>
+</Choice>
 
 <Levels>
 <Level kind="cookie">
-_(folgt)_
+
+<Steps>
+
+1. **Wer bin ich?** Finde deine **lokale** IP-Adresse heraus. Fängt sie mit `192.168.` oder `10.` an? Dann ist sie privat. Deine **öffentliche** Adresse zeigt dir `curl https://api.ipify.org`. Warum unterscheiden sich die beiden?
+
+2. **Wo wohnt der Nordpol?** Frag das DNS nach `github.com`. Notiere die IP-Adresse(n) aus der Antwort.
+
+3. **Ist jemand zu Hause?** Schick mit `ping` vier Pakete hin. Die Zeit in Millisekunden ist die **Round-Trip-Time**: hin und zurück.
+
+4. **Welchen Weg nimmt der Zettel?** Starte `traceroute` (bzw. `tracert`). Jede Zeile ist ein Router, also ein Hop. Wie viele sind es? Erkennst du am Namen, wann dein Paket das Netz deines Providers verlässt?
+
+   <Aside type="note">Zeilen mit `* * *` sind normal. Manche Router antworten einfach nicht auf solche Anfragen.</Aside>
+
+5. **Schreib es auf.** Fasse in `notes/day-03.md` zusammen: deine lokale und öffentliche IP (die öffentliche kannst du kürzen, z. B. `93.x.x.x`), die IP von github.com, die Ping-Zeit, die Anzahl der Hops und zwei, drei Sätze in eigenen Worten: *Wie kommt ein Wunsch zum Nordpol?*
+
+</Steps>
+
 </Level>
 <Level kind="tree">
-_(folgt)_
+
+Schreib den „Reiseführer eines Wunschzettels“ in `notes/day-03.md`, mit Belegen aus deinen eigenen Messungen:
+
+1. **DNS im Detail:** Frag die Record-Typen `A`, `AAAA`, `MX`, `TXT` und `NS` für `github.com` ab (`dig github.com MX` bzw. `Resolve-DnsName github.com -Type MX`). Was bedeutet jeder Typ? Wie lang ist die **TTL** der Antworten?
+2. **Die volle Kette:** Verfolge mit `dig +trace github.com` den Weg von den Root-Servern bis zur Antwort. (Unter Windows ohne `dig`: Nutze WSL oder ein [Online-dig-Tool](https://toolbox.googleapps.com/apps/dig/).)
+3. **Route:** `traceroute` zu `github.com` und zu einem Ziel auf einem anderen Kontinent (z. B. `www.gov.za`). Wo steigen die Antwortzeiten sprunghaft an, und warum?
+4. **Ports:** Öffne die Website `github.com` im Browser und finde parallel mit `ss`/`Get-NetTCPConnection` die zugehörige TCP-Verbindung. Welche Ports stehen auf beiden Seiten? Warum ist dein Port so „krumm“?
+
 </Level>
 <Level kind="reindeer">
-_(folgt)_
+
+Krampus behauptet, man könne einem Wunschzettel unterwegs nicht über die Schulter schauen. Beweise das Gegenteil, mit einem **Paketmitschnitt**:
+
+- Starte [Wireshark](https://www.wireshark.org/) oder `tcpdump` und schneide mit, während du `curl -I http://neverssl.com` (bewusst unverschlüsselt) und `curl -I https://github.com` aufrufst
+- Finde und annotiere in `notes/day-03.md`:
+  - die **DNS-Anfrage und -Antwort** (UDP-Port 53): Transaction ID, Record-Typ, TTL
+  - den **3-Way-Handshake** (SYN, SYN-ACK, ACK) mit Sequenznummern und daraus berechneter RTT
+  - den Klartext-HTTP-Request bei `neverssl.com`, und was du beim HTTPS-Request **nicht** mehr sehen kannst. Was verrät die **SNI** im TLS-ClientHello trotzdem?
+  - den Verbindungsabbau (FIN/ACK oder RST)
+- Vergleiche **IPv4 und IPv6**: Erreichst du github.com per IPv6? Wenn nicht, warum nicht?
+- Filter-Ausdrücke dokumentieren, z. B. `dns || tcp.flags.syn == 1`
+
+**Constraint:** Lege keine `.pcap`-Datei mit fremdem Traffic ins Repo, nur deine Annotationen und Screenshots, die du dir angesehen hast.
+
 </Level>
 </Levels>
 
 <Check day={3}>
-- _(Kriterien folgen)_
+- `notes/day-03.md` enthält deine DNS-Abfrage und die Route (`dig`/`nslookup`/`Resolve-DnsName` und `traceroute`/`tracert`)
+- 🎄/🦌: die Notizen behandeln Record-Typen (z. B. `MX`) und die `TTL`
+- 🦌: die Notizen erklären den Handshake (`SYN`, `ACK`)
 </Check>
+
+<Bonus>
+- Schau dir an, wie dein Browser DNS macht: `chrome://net-internals/#dns` bzw. `edge://net-internals/#dns`
+- Wie viele Hops sind es zu `1.1.1.1` (Cloudflare) im Vergleich zu `github.com`? Was ist **Anycast**?
+- Lies die Anleitung [How DNS works](https://howdns.works/), ein Comic über DNS
+</Bonus>
+
+<Portfolio text="Analysed end-to-end internet communication using DNS tooling (dig, nslookup), traceroute and packet captures (Wireshark/tcpdump), documenting DNS resolution, TCP handshakes, routing hops and the visibility differences between HTTP and HTTPS." />

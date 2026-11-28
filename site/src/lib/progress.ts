@@ -11,13 +11,12 @@ export const levelTabLabel = (l: Level) => `${levels[l].emoji} ${levels[l].label
 interface ProgressState {
 	done: Record<string, { level: Level | null; at: string }>;
 	opened: number[];
-	spoilers: boolean;
 }
 
 const KEY = 'techvent:v1';
 export const PROGRESS_EVENT = 'techvent:progress';
 
-const empty = (): ProgressState => ({ done: {}, opened: [], spoilers: false });
+const empty = (): ProgressState => ({ done: {}, opened: [] });
 
 export function load(): ProgressState {
 	try {
@@ -57,12 +56,6 @@ export function unmarkDone(day: number) {
 export function markOpened(day: number) {
 	update((s) => {
 		if (!s.opened.includes(day)) s.opened.push(day);
-	});
-}
-
-export function setSpoilers(on: boolean) {
-	update((s) => {
-		s.spoilers = on;
 	});
 }
 

@@ -1,54 +1,173 @@
 ---
-title: "HTTP & REST-APIs"
-description: "Requests, Responses, Statuscodes – mit curl die Welt befragen."
+title: HTTP & REST-APIs
+description: Requests, Responses, Methoden und Statuscodes. Mit curl und Python fragst du eine echte Wetter-API ab und entscheidest, ob der Schlitten starten darf.
 techvent:
   day: 4
   area: swe
-  summary: "Requests, Responses, Statuscodes – mit curl die Welt befragen."
+  summary: Requests, Responses, Statuscodes – mit curl die Welt befragen.
   duration: 30
-  platformPiece: "API-Erkundung mit curl und Python"
+  platformPiece: Schlitten-Wetter-Client (scripts/sleigh_weather.py)
   prerequisites: [3]
-  options: []
-  status: draft
+  status: ready
 ---
 
 import Briefing from '~/components/lesson/Briefing.astro';
 import Levels from '~/components/lesson/Levels.astro';
 import Level from '~/components/lesson/Level.astro';
-import Choice from '~/components/lesson/Choice.astro';
 import Check from '~/components/lesson/Check.astro';
 import Bonus from '~/components/lesson/Bonus.astro';
 import Portfolio from '~/components/lesson/Portfolio.astro';
-import { TabItem, Aside } from '@astrojs/starlight/components';
+import Term from '~/components/lesson/Term.astro';
+import { Aside, Steps } from '@astrojs/starlight/components';
 
-<Briefing from="Frida">
-Requests, Responses, Statuscodes – mit curl die Welt befragen.
+<Briefing from="Rudi">
+Ich bin Rudi. Ich fliege vorne. Und ich fliege **nicht**, wenn der Wind über 50 km/h bläst. Letztes Jahr hat Frida das Wetter aus dem Fenster geschätzt. Wir sind in Lappland in einem Schneesturm gelandet. Nie wieder.
+
+Es gibt da draußen Wetterdienste, die man über das Internet *fragen* kann. Bau mir etwas, das jeden Morgen fragt und mir eine klare Antwort gibt: **Go** oder **No-Go**.
 </Briefing>
 
-<Aside type="caution" title="In Arbeit">
-Dieses Türchen wird gerade noch gebaut. Die Wichtel hämmern schon. 🔨
+## 🧠 Konzept: Wie Programme miteinander reden
+
+Gestern hast du gesehen, wie Pakete ihren Weg finden. Heute geht es um das, was *in* den Paketen steht. Fast die gesamte Kommunikation im Web läuft über **HTTP**, das *Hypertext Transfer Protocol*. Das Prinzip ist immer gleich: Ein **Client** stellt eine Anfrage (**Request**), ein **Server** schickt eine Antwort (**Response**).
+
+### Anatomie eines Requests und einer Response
+
+```http
+GET /v1/forecast?latitude=66.5&longitude=25.73 HTTP/1.1     ← Methode, Pfad, Version
+Host: api.open-meteo.com                                    ← Header: Metadaten
+Accept: application/json
+User-Agent: sleigh-weather/1.0
+                                                            ← (leere Zeile, dann optional ein Body)
+```
+
+```http
+HTTP/1.1 200 OK                                             ← Statuscode
+Content-Type: application/json; charset=utf-8
+Content-Length: 312
+
+{"current": {"temperature_2m": -2.4, "wind_speed_10m": 9.0}}   ← Body
+```
+
+HTTP ist **reiner Text**, nur ein sehr genau geregelter. Darum kannst du ihn mit `curl` lesen und schreiben.
+
+### Methoden: was soll passieren?
+
+| Methode | Bedeutung | Beispiel Nordpol | <Term tip="Mehrfach ausführen hat denselben Effekt wie einmal. Wichtig für sichere Wiederholungen bei Netzwerkfehlern.">idempotent</Term>? |
+|---|---|---|---|
+| `GET` | lesen | Alle Wünsche abrufen | ✅ |
+| `POST` | neu anlegen | Neuen Wunsch einreichen | ❌ |
+| `PUT` | ersetzen | Wunsch komplett überschreiben | ✅ |
+| `PATCH` | teilweise ändern | Nur den Status ändern | meist ❌ |
+| `DELETE` | löschen | Wunsch zurückziehen | ✅ |
+
+### Statuscodes: wie ist es gelaufen?
+
+| Bereich | Bedeutung | Klassiker |
+|---|---|---|
+| **2xx** | Erfolg | `200 OK`, `201 Created`, `204 No Content` |
+| **3xx** | Woanders schauen | `301 Moved Permanently`, `304 Not Modified` |
+| **4xx** | *Du* hast was falsch gemacht | `400 Bad Request`, `401 Unauthorized`, `404 Not Found`, `429 Too Many Requests` |
+| **5xx** | *Der Server* hat was falsch gemacht | `500 Internal Server Error`, `503 Service Unavailable` |
+
+### REST und JSON
+
+**REST** ist ein Architekturstil für APIs: Alles ist eine **Ressource** mit einer URL (`/wishes/42`), Methoden sagen, was passieren soll, und jeder Request ist **zustandslos**, enthält also alle nötigen Informationen. Die Daten werden fast immer als **JSON** übertragen, ein einfaches Textformat aus Objekten `{}` und Listen `[]`.
+
+Übermorgen baust du selbst so eine API. Heute bist du erst mal der Client.
+
+## 🛠️ Mission: Go oder No-Go?
+
+Wir nutzen zwei kostenlose APIs ohne Anmeldung:
+- **[Open-Meteo](https://open-meteo.com/)** liefert echte Wetterdaten. Unser Testgelände ist Rovaniemi am Polarkreis (`latitude=66.50`, `longitude=25.73`).
+- **[httpbin.org](https://httpbin.org/)** ist ein Testserver, der dir spiegelt, was du schickst, und auf Wunsch beliebige Statuscodes liefert.
+
+<Aside type="note" title="Windows">
+In PowerShell 5.1 ist `curl` ein Alias für `Invoke-WebRequest`. Schreib dort `curl.exe`, dann bekommst du das echte curl, das in Windows 10/11 enthalten ist.
 </Aside>
-
-## 🧠 Konzept
-
-_(folgt)_
-
-## 🛠️ Mission: API-Erkundung mit curl und Python
-
-
 
 <Levels>
 <Level kind="cookie">
-_(folgt)_
+
+<Steps>
+
+1. **Dein erster Request.** `-i` zeigt dir auch die Header der Antwort:
+
+   ```bash
+   curl -i https://httpbin.org/get
+   ```
+
+   Finde den **Statuscode** und den **Content-Type**. Im Body siehst du, welche Header *dein* curl mitgeschickt hat.
+
+2. **Fehler provozieren.** Was antwortet der Server hier?
+
+   ```bash
+   curl -i https://httpbin.org/status/404
+   curl -i https://httpbin.org/status/503
+   ```
+
+3. **Echtes Wetter.** Frag Open-Meteo nach dem aktuellen Wetter in Rovaniemi:
+
+   ```bash
+   curl "https://api.open-meteo.com/v1/forecast?latitude=66.50&longitude=25.73&current=temperature_2m,wind_speed_10m,snowfall"
+   ```
+
+   Lies aus dem JSON die **Temperatur** und die **Windgeschwindigkeit** ab. Go oder No-Go für Rudi?
+
+4. **Daten schicken.** Mit `POST` sendest du selbst JSON:
+
+   ```bash
+   curl -i -X POST https://httpbin.org/post -H "Content-Type: application/json" -d '{"wish": "LEGO Technic set"}'
+   ```
+
+   <Aside type="tip">In PowerShell die Anführungszeichen tauschen: `-d '{\"wish\": \"LEGO Technic set\"}'` mit `curl.exe`.</Aside>
+
+5. **Notizen.** Füge die Response-Header aus Schritt 1 (die Statuszeile wie `HTTP/1.1 200 OK` und ein paar Header) sowie das Wetter und deine Go/No-Go-Entscheidung in `notes/day-04.md` ein. Erkläre in eigenen Worten den Unterschied zwischen 4xx und 5xx.
+
+</Steps>
+
 </Level>
 <Level kind="tree">
-_(folgt)_
+
+Baue das Werkzeug, das Rudi sich wünscht: `scripts/sleigh_weather.py`.
+
+**Anforderungen:**
+- Ruft das aktuelle Wetter für Rovaniemi von Open-Meteo ab (nur Python-Standardbibliothek: `urllib.request` und `json`)
+- Gibt Temperatur, Wind und Schneefall aus und eine klare Entscheidung: `GO 🛷` oder `NO-GO ⛔` (No-Go ab 50 km/h Wind oder mehr als 5 cm Schneefall)
+- Setzt einen **Timeout** und einen eigenen `User-Agent`-Header
+- Behandelt Fehler sauber: Netzwerkfehler und HTTP-Fehler führen zu einer verständlichen Meldung und Exit-Code ≠ 0, nicht zu einem Stacktrace
+
+```bash
+python scripts/sleigh_weather.py
+# Rovaniemi: -2.4 °C, wind 9.0 km/h, snowfall 0.0 cm → GO 🛷
+```
+
+Teste die Fehlerbehandlung, indem du die URL testweise auf `https://httpbin.org/status/503` zeigen lässt. Notiere in `notes/day-04.md`, welche HTTP-Methoden und Statuscodes dir begegnet sind.
+
 </Level>
 <Level kind="reindeer">
-_(folgt)_
+
+Rudi fliegt auch bei schlechtem Netz. Dein Client muss **produktionsreif** sein:
+
+- `scripts/sleigh_weather.py` mit CLI (`argparse`): `--lat`, `--lon`, `--max-wind`, `--json` (maschinenlesbare Ausgabe)
+- **Retries mit exponentiellem Backoff und Jitter** bei `429`, `5xx` und Timeouts, maximal 4 Versuche. Ein vorhandener `Retry-After`-Header wird respektiert
+- **Keine Retries** bei `4xx` außer 429. Begründe in `notes/day-04.md`, warum, und was das mit Idempotenz zu tun hat
+- Saubere Trennung: `fetch_weather()` (I/O) und `decide()` (reine Logik)
+- Tests in `scripts/test_sleigh_weather.py` mit `unittest` oder `pytest`: `decide()` mit Grenzwerten, Retry-Logik mit gemocktem HTTP (kein echtes Netzwerk im Test!)
+- Bonus-Constraint: Nutze einen [bedingten Request](https://developer.mozilla.org/de/docs/Web/HTTP/Conditional_requests) gegen `https://httpbin.org/etag/xmas` und zeige, dass der zweite Aufruf `304 Not Modified` liefert
+
 </Level>
 </Levels>
 
 <Check day={4}>
-- _(Kriterien folgen)_
+- `notes/day-04.md` enthält echte HTTP-Antworten (Statuszeile wie `HTTP/1.1 200 OK`)
+- 🎄/🦌: `scripts/sleigh_weather.py` existiert und nutzt die Open-Meteo-API
+- 🦌: Tests in `scripts/test_sleigh_weather.py` laufen grün
 </Check>
+
+<Bonus>
+- Schau dir im Browser unter *Entwicklertools → Netzwerk* an, wie viele HTTP-Requests das Laden einer einzigen Website auslöst
+- Probier [HTTPie](https://httpie.io/cli) (`http GET httpbin.org/get`) als freundlichere Alternative zu curl
+- Was ist der Unterschied zwischen HTTP/1.1, HTTP/2 und HTTP/3? Tipp: `curl -I --http2 https://github.com`
+</Bonus>
+
+<Portfolio text="Built a resilient HTTP client in Python for a public REST API, with timeouts, exponential backoff with jitter, Retry-After handling, conditional requests and unit tests using mocked HTTP responses." />
