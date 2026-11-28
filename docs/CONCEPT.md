@@ -137,7 +137,7 @@ Details stehen in [SPEC-website.md](SPEC-website.md).
 - Kalender-Startseite im Stil „Nordpol bei Nacht“ mit 24 Türchen, die sich nach Datum öffnen
 - Lektionen als MDX mit Stufen- und Options-Tabs
 - Fortschritt nur im Browser (localStorage), ohne Login und ohne Tracking
-- Statisch gehostet auf GitHub Pages
+- Statisch gehostet per Docker (nginx) auf Dokploy
 
 ## 8. Lizenzen
 
@@ -148,7 +148,8 @@ Details stehen in [SPEC-website.md](SPEC-website.md).
 
 | Wann | Was |
 |---|---|
-| bis 30.11.2026 | Doku, Website-Grundgerüst, Kalender, Tag 1 als Referenz-Lektion |
+| 28.11.2026 ✅ | Doku, Website, Werkstatt-Template mit Türchen-Check, Türchen 1–15 fertig |
+| bis 30.11.2026 | Hosting auf Dokploy, Türchen 16–24 |
 | ab 1.12.2026 | Rollierende Produktion, immer 3–5 Türchen Vorsprung. Der eigene Durchlauf ist der Praxistest |
 | bis 4.12.2026 | Werkstatt-Template mit Türchen-Check (spätestens bis Tag 5, wenn die API entsteht) |
 | Januar 2027 | Feedback einarbeiten, Musterlösungen, Checkpoints vervollständigen |

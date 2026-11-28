@@ -1,0 +1,92 @@
+# CLAUDE.md – Techvent
+
+Techvent ist ein Tech-Adventskalender: 24 Türchen à ~30 Min (Bau-Tage Sa ~50 Min), jedes mit Story, Konzept und praktischer Mission in drei Stufen. Die Missionen bauen gemeinsam die „Nordpol-Plattform“ im Repo der Teilnehmenden, das am Ende ein Portfolio-Projekt ist. Saison 2026 ist die Beta, primär für den Owner selbst. Eine Schul-Variante folgt später.
+
+**Erst lesen:** [docs/CONCEPT.md](docs/CONCEPT.md) (Idee, Story, Stufen), [docs/PLATFORM.md](docs/PLATFORM.md) (technischer Vertrag der Plattform, verbindlich für neue Türchen), [docs/TOPICS.md](docs/TOPICS.md) (24 Themen), [docs/SPEC-website.md](docs/SPEC-website.md) (Website), [docs/SCHOOL.md](docs/SCHOOL.md) (später, **jetzt nicht** daran ausrichten).
+
+## Repos
+
+| Repo | Lokal | GitHub | Inhalt |
+|---|---|---|---|
+| `techvent` (dieses) | `Z:\dev\Projekte\techvent` | `Ludoo0/techvent` (privat) | Doku + Website, **Inhalte Deutsch** |
+| `techvent-werkstatt` | `Z:\dev\Projekte\techvent-werkstatt` | `Ludoo0/techvent-werkstatt` (privat, **Template-Repo**) | Gerüst, das Teilnehmende per „Use this template“ kopieren, **alles Englisch** |
+
+Das Werkstatt-Repo wird 1:1 an Teilnehmende kopiert. Deshalb gehören dort **keine Lösungen, keine Maintainer-Doku und keine CLAUDE.md** hinein. Was man darüber wissen muss, steht hier.
+Beide Repos werden öffentlich geschaltet, wenn das Projekt live geht.
+
+## Befehle
+
+```bash
+cd site
+bun install                 # Package Manager ist Bun (bun.lock committen, kein package-lock.json)
+bun run dev                 # http://localhost:4321
+bun run build               # muss ohne Fehler laufen; Warnungen zu "i18n" und "404" sind harmlos
+# Datum simulieren (gilt pro Browser-Sitzung): http://localhost:4321/?today=2026-12-10 · zurück: ?today=reset
+
+docker compose up --build   # Produktions-Image (nginx) lokal → http://localhost:8080
+```
+
+Werkstatt-Checker (im Werkstatt-Repo): `python techvent.py check <tag> [--level cookie|tree|reindeer]`, `python techvent.py status`, `python techvent.py readme`. Wrapper `./techvent` funktioniert in Bash und PowerShell.
+
+## Hosting
+
+Docker/Dokploy: `Dockerfile` im Root (Build mit Bun auf `node:24-slim`, Auslieferung mit `nginx:alpine`), `deploy/nginx.conf`, Healthcheck `/healthz`, Container-Port 80, Build-Argument `SITE_URL`. TLS übernimmt Dokploy. Astro 7 braucht **Node ≥ 22**. Der GitHub-Pages-Workflow `.github/workflows/deploy.yml` läuft nur manuell (Pages bei privatem Repo nicht verfügbar).
+
+## Website-Architektur (`site/`, Astro 7 + Starlight 0.43)
+
+- **Quelle der Wahrheit** für Kalender, Sidebar und Navigation: `src/data/days.ts` (Titel, Bereich, Teaser, Türchengröße, Sonderart, `calendarOrder`, `SEASON_YEAR`). Bei Änderungen `docs/TOPICS.md` synchron halten. Bereichsfarben und Icons: `src/data/areas.ts`.
+- **Startseite** `src/pages/index.astro` mit eigenem Layout `src/layouts/Landing.astro` (immer dunkel), Komponenten in `src/components/landing/` (Hero, Horizon, Calendar, Door, HowItWorks, Platform, Footer, Snow).
+- **Lektionen** `src/content/docs/tag/NN.mdx`. Das Frontmatter-Schema (`techvent: {day, area, summary, duration, platformPiece, prerequisites, options, status}`) steht in `src/content.config.ts`.
+- **Starlight-Overrides** `src/components/overrides/`: `PageTitle.astro` mit Lektions-Kopf und Sperre, `Pagination.astro` mit Türchen-Navigation.
+- **Sperre:** Ein `is:inline`-Script in `PageTitle.astro` setzt `html[data-tv-locked]` synchron vor dem Inhalt, CSS in `src/styles/starlight.css` blendet dann Inhalt, Inhaltsverzeichnis und Navigation aus. So blitzt nichts auf. Absichtlich gibt es **keinen** Spoiler- oder „Trotzdem lesen“-Knopf (Wunsch des Owners). Die Sperre ist nur ein Sichtschutz, der Text steht im HTML und in der Pagefind-Suche.
+- **Fortschritt:** `src/lib/progress.ts` (localStorage `techvent:v1`, Event `techvent:progress`), Datum in `src/lib/dates.ts` (Europe/Berlin, Override `?today=`). Kein Tracking, keine externen Requests, Fonts per Fontsource.
+- **Stufen-Tabs** nutzen Starlight-`Tabs` mit `syncKey="tv-level"`. Das Label (z. B. `🍪 Plätzchen`) ist der gespeicherte Wert, `activeLevel()` liest ihn aus.
+- **Design-Tokens** in `src/styles/tokens.css`, Landing-Basis in `landing.css`. Expressive Code bricht lange Zeilen um, nur `text`-Blöcke (ASCII-Diagramme) nicht.
+- Links in Lektionen **relativ** schreiben (`../../start/`, `../../files/…`). Für Astro-Komponenten `withBase()` aus `src/lib/url.ts` verwenden.
+
+## Lektionen schreiben
+
+Vorlage sind die fertigen Türchen 01–15. Aufbau: Frontmatter (`status: ready` wenn fertig) → Imports über den Alias `~/components/lesson/…` → `<Briefing from="Frida|Rudi|Krampus|Nikolaus">` → `## 🧠 Konzept: …` → `## 🛠️ Mission: …` → optional `<Choice kind="shell|host|hw|ai">` mit `TabItem` → `<Levels>` mit `<Level kind="cookie|tree|reindeer">` → `<Check day={N}>` (Kriterienliste) → `<Bonus>` → `<Portfolio text="…English…" />`. Fachbegriffe mit `<Term tip="…">`.
+
+Regeln:
+- Deutsch, Anrede „du“, humorvolle Story, technisch korrekt. Code, Dateinamen, Commits und Portfolio-Satz auf Englisch.
+- 🍪 vollständig geführt mit kopierbarem Code, 🎄 Ziel und Hinweise, 🦌 nur Anforderungen und Constraints.
+- ASCII-Diagramme höchstens ~70 Zeichen breit (sonst laufen sie über), lieber Tabellen.
+- Tab-Labels der Choices exakt wie in `docs/PLATFORM.md`.
+- **Jeden Befehl und jedes Code-Snippet real ausführen**, mit einer Referenzimplementierung im Scratchpad (Docker, Python, OpenTofu, OpenSSL sind lokal vorhanden). So wurden 01–15 geprüft. Externe APIs vorher anpingen.
+- MDX: `{`, `}` und `<` außerhalb von Code-Blöcken escapen bzw. vermeiden.
+- Zu jeder Lektion gehört ein passender Check in `techvent-werkstatt/techvent.py`. Was `<Check>` in der Lektion verspricht, muss der Checker prüfen und umgekehrt. Ein Check-Eintrag bekommt `draft=False`, sobald die Lektion fertig ist.
+- Nach dem Schreiben: `bun run build`, dann im Browser prüfen, dass keine Code-Blöcke überlaufen und keine JS-Fehler auftreten. Playwright-Core ist im Scratchpad installiert und nutzt Edge unter `C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe`.
+
+## Werkstatt-Checker (`techvent-werkstatt/techvent.py`)
+
+- Nur Standardbibliothek, Python ≥ 3.11 (`tomllib`). `CHECKS[day] = Door(draft=…, checks={"cookie": [...], "tree": [...], "reindeer": [...]})`. Höhere Stufen erben die Checks der niedrigeren.
+- Helfer: `exists`, `contains` (Regex, IGNORECASE + MULTILINE, `README.md` wird ignoriert), `command` (`when=` Datei-Bedingung, `needs=` Tool im PATH oder `"module:<paket>"` für Python-Pakete, fehlt etwas → **skip** statt fail), `any_of`, `note(day)`, `min_commits`, `conventional_commits`, `contains_secret` (vergleicht SHA-256 großgeschriebener Wörter, für Rätsel-Codewörter ohne Klartext im Repo).
+- Bestanden heißt: kein `fail` und mindestens ein `pass`.
+- Die Stufe kommt aus `techvent.toml` (`[profile] default_level`, `[levels] "N" = …`).
+- `.github/workflows/door-check.yml` prüft bei jedem Push alle Türchen und schreibt den Kalender zwischen `<!-- techvent:progress:start/end -->` ins README (Commit durch den Actions-Bot). Im Template-Repo selbst wird er übersprungen (`is_template`).
+- Tag 6: Die Codewörter stehen nur als Hashes im Checker. Die Rätseldateien liegen in `site/public/files/nikolaus/nikolaus.zip`.
+- Testen: Werkstatt in einen Scratch-Ordner kopieren, Beispiellösung anlegen, `python techvent.py check N --level reindeer`.
+
+## Stand (28.11.2026)
+
+- ✅ Türchen 01–15 fertig und verifiziert, Checks für 1–15 präzise.
+- ⏳ Türchen 16–24 sind Entwürfe (Gliederung, `status: draft`). Ihre Checks sind vorläufig (`draft=True`, nur Existenz-Prüfungen) und werden beim Schreiben ersetzt. Plan: 16 Observability (Prometheus/Grafana), 17 Auth & OWASP (Krampus), 18 Kubernetes (kind / k3s auf Pi), 19–21 KI mit Gemini API **oder** Ollama, 22 Dijkstra-Routenplaner, 23 Incident & Postmortem, 24 Portfolio-Feinschliff (`docs/architecture.md` mit Mermaid).
+- Offene Punkte:
+  - Tag 14/15: MicroPython weder auf echtem ESP32 noch in Wokwi getestet, Pin-Namen in `diagram.json` unverifiziert. Der Owner hat ESP32 und Raspberry Pi.
+  - Trivy-Befehl (Tag 9) nicht ausgeführt.
+  - `httpx`-Deprecation-Warnung im TestClient (Tag 8 sagt: ignorieren).
+  - Pagefind indexiert gesperrte Türchen. Option: Entwürfe ausschließen.
+  - Checkpoints („Stand nach Tag X“) aus CONCEPT.md sind noch nicht gebaut.
+  - Lizenzen: Inhalte CC BY-SA 4.0 (`LICENSE-CONTENT.md`), Code MIT.
+
+## Fallstricke (Windows-Umgebung)
+
+- Python-Heredocs mit Regex: `"\\b"` in einem nicht-rohen String wird zum Backspace-Zeichen. Code-Änderungen lieber mit dem Edit-Tool machen, danach mit `python -W error::SyntaxWarning` prüfen.
+- `data/wishlist-messy.csv` (Werkstatt) und `site/public/files/wishlist-messy.csv` sind absichtlich CRLF und unsauber: `.gitattributes` `-text`, nicht „reparieren“. Beide CSVs erzeugt ein deterministisches Skript (Seed 1823), die Top-Wünsche sind `LEGO Technic set` (54) und `video game` (53).
+- Der Dev-Server lädt bei Dateiänderungen neu. Laufende Browser-Checks brechen dann mit „Execution context was destroyed“ ab, einfach wiederholen.
+- In PowerShell 5.1 ist `curl` ein Alias, in Lektionen `curl.exe` empfehlen.
+
+## Git-Regeln
+
+Gelten zusätzlich zu den globalen Regeln des Owners: Commits als `Ludo <dev.ludoo@gmail.com>` (lokal in beiden Repos gesetzt), **keine** Claude- oder KI-Attribution. Commit, Push, PR, Merge und Tag **nur nach ausdrücklicher Zustimmung im jeweiligen Moment**, eine frühere Freigabe gilt nicht weiter. Branch ist `main`.
