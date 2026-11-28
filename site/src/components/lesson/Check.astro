@@ -1,17 +1,25 @@
 ---
+import { getDay, daySlug, pad } from '../../data/days';
+import { withBase } from '../../lib/url';
+
 interface Props {
 	day: number;
 	cmd?: string;
 }
 const { day, cmd = `./techvent check ${day}` } = Astro.props;
+const next = getDay(day + 1);
 ---
 
-<section class="tv-check not-content" data-day={day} aria-labelledby={`check-${day}`}>
+<section class="tv-check not-content" data-day={day} data-next={next?.day} aria-labelledby={`check-${day}`}>
 	<header>
-		<h2 id={`check-${day}`}>✅ Türchen-Check</h2>
-		<p>Fertig? Dann prüf dein Ergebnis in deiner Werkstatt:</p>
+		<span class="badge" aria-hidden="true">✅</span>
+		<div>
+			<h2 id={`check-${day}`}>Türchen-Check</h2>
+			<p>Fertig? Dann prüf dein Ergebnis in deiner Werkstatt:</p>
+		</div>
 	</header>
 	<div class="cmd">
+		<span class="prompt" aria-hidden="true">$</span>
 		<code>{cmd}</code>
 		<button type="button" class="copy" data-copy={cmd} aria-label="Befehl kopieren">Kopieren</button>
 	</div>
@@ -20,14 +28,109 @@ const { day, cmd = `./techvent check ${day}` } = Astro.props;
 		<span class="when-open">⭐ Türchen als erledigt markieren</span>
 		<span class="when-done">🎉 Erledigt! <small>(rückgängig)</small></span>
 	</button>
+
+	<div class="next" aria-live="polite">
+		{
+			next ? (
+				<a class="next-card" href={withBase(`${daySlug(next.day)}/`)}>
+					<span class="next-kicker">Weiter geht’s</span>
+					<span class="next-title">
+						Türchen {pad(next.day)} · {next.title}
+					</span>
+					<span class="next-when">Jetzt öffnen →</span>
+				</a>
+			) : (
+				<a class="next-card" href={withBase('')}>
+					<span class="next-kicker">🎄 Frohe Weihnachten!</span>
+					<span class="next-title">Du hast alle 24 Türchen geschafft.</span>
+					<span class="next-when">Zurück zum Kalender →</span>
+				</a>
+			)
+		}
+	</div>
 </section>
 
 <script>
+	import { adventDay } from '../../lib/dates';
 	import { activeLevel, isDone, levels, markDone, unmarkDone, load, PROGRESS_EVENT } from '../../lib/progress';
+
+	const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+	/** Kurzer Sternen- und Schneeregen aus dem Button heraus. */
+	function celebrate(from: HTMLElement) {
+		if (reduce) return;
+		const canvas = document.createElement('canvas');
+		canvas.className = 'tv-confetti';
+		const dpr = Math.min(devicePixelRatio || 1, 2);
+		canvas.width = innerWidth * dpr;
+		canvas.height = innerHeight * dpr;
+		document.body.appendChild(canvas);
+		const ctx = canvas.getContext('2d')!;
+		ctx.scale(dpr, dpr);
+		const r = from.getBoundingClientRect();
+		const colors = ['#f5c451', '#ffe3a1', '#2fbf8f', '#f4f7ff', '#e5484d'];
+		const parts = Array.from({ length: 90 }, () => ({
+			x: r.left + r.width / 2 + (Math.random() - 0.5) * r.width * 0.6,
+			y: r.top + r.height / 2,
+			vx: (Math.random() - 0.5) * 9,
+			vy: -Math.random() * 11 - 4,
+			size: 2 + Math.random() * 4,
+			star: Math.random() < 0.4,
+			color: colors[Math.floor(Math.random() * colors.length)],
+			rot: Math.random() * Math.PI,
+		}));
+		const start = performance.now();
+		const tick = (now: number) => {
+			const t = now - start;
+			ctx.clearRect(0, 0, innerWidth, innerHeight);
+			for (const p of parts) {
+				p.vy += 0.32;
+				p.vx *= 0.99;
+				p.x += p.vx;
+				p.y += p.vy;
+				p.rot += 0.1;
+				ctx.globalAlpha = Math.max(0, 1 - t / 1600);
+				ctx.fillStyle = p.color;
+				ctx.save();
+				ctx.translate(p.x, p.y);
+				ctx.rotate(p.rot);
+				if (p.star) {
+					ctx.beginPath();
+					for (let i = 0; i < 10; i++) {
+						const rad = i % 2 ? p.size : p.size * 2.2;
+						const a = (i * Math.PI) / 5;
+						ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+					}
+					ctx.fill();
+				} else {
+					ctx.beginPath();
+					ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+					ctx.fill();
+				}
+				ctx.restore();
+			}
+			if (t < 1600) requestAnimationFrame(tick);
+			else canvas.remove();
+		};
+		requestAnimationFrame(tick);
+	}
 
 	for (const el of document.querySelectorAll<HTMLElement>('.tv-check')) {
 		const day = Number(el.dataset.day);
 		const btn = el.querySelector<HTMLButtonElement>('.done-btn')!;
+
+		// Folgekarte: offenes Türchen verlinken, gesperrtes mit Datum ankündigen
+		const nextDay = Number(el.dataset.next);
+		const card = el.querySelector<HTMLAnchorElement>('.next-card');
+		if (nextDay && card) {
+			const wait = nextDay - adventDay();
+			if (wait > 0) {
+				card.dataset.locked = '';
+				card.querySelector('.next-kicker')!.textContent = wait === 1 ? 'Morgen geht’s weiter' : `Weiter am ${nextDay}. Dezember`;
+				card.querySelector('.next-when')!.textContent = wait === 1 ? 'Öffnet morgen 🕯️' : `Öffnet in ${wait} Tagen 🕯️`;
+			}
+		}
+
 		const sync = () => {
 			const done = load().done[day];
 			el.toggleAttribute('data-done', Boolean(done));
@@ -39,10 +142,11 @@ const { day, cmd = `./techvent check ${day}` } = Astro.props;
 			if (isDone(day)) unmarkDone(day);
 			else {
 				markDone(day, activeLevel());
-				btn.animate(
-					[{ transform: 'scale(1)' }, { transform: 'scale(1.06)' }, { transform: 'scale(1)' }],
-					{ duration: 400, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' },
-				);
+				celebrate(btn);
+				btn.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.05)' }, { transform: 'scale(1)' }], {
+					duration: 400,
+					easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+				});
 			}
 		});
 		window.addEventListener(PROGRESS_EVENT, sync);
@@ -59,86 +163,124 @@ const { day, cmd = `./techvent check ${day}` } = Astro.props;
 
 <style>
 	.tv-check {
-		margin: 3rem 0 2rem;
-		padding: 1.5rem;
-		border-radius: calc(var(--tv-radius) * 1.25);
+		margin: 3rem 0 0;
+		padding: clamp(1.4rem, 3.5vw, 2.25rem);
+		border-radius: 1.6rem;
 		background:
-			radial-gradient(30rem 12rem at 100% 0%, color-mix(in srgb, var(--tv-pine) 16%, transparent), transparent 70%),
-			var(--sl-color-gray-6);
-		border: 1px solid color-mix(in srgb, var(--tv-pine) 35%, var(--sl-color-gray-5));
+			radial-gradient(50% 60% at 100% 0%, rgb(47 191 143 / 0.16), transparent 70%),
+			rgb(19 33 74 / 0.55);
+		border: 1px solid rgb(47 191 143 / 0.35);
+		box-shadow: 0 30px 60px -40px rgb(0 0 0 / 0.9);
+	}
+	header {
+		display: flex;
+		gap: 1rem;
+		align-items: center;
+	}
+	.badge {
+		display: grid;
+		place-items: center;
+		width: 3rem;
+		height: 3rem;
+		flex-shrink: 0;
+		border-radius: 1rem;
+		font-size: 1.5rem;
+		background: rgb(47 191 143 / 0.15);
+		border: 1px solid rgb(47 191 143 / 0.4);
 	}
 	h2 {
 		margin: 0;
 		font-family: var(--tv-font-display);
-		font-size: var(--sl-text-h3);
-		color: var(--sl-color-white);
+		font-variation-settings: 'SOFT' 80, 'opsz' 72;
+		font-size: clamp(1.5rem, 3vw, 1.9rem);
+		color: var(--tv-snow);
 	}
 	header p {
-		margin: 0.3rem 0 0.9rem;
-		color: var(--sl-color-gray-2);
+		margin: 0.15rem 0 0;
+		color: var(--tv-frost);
 	}
 	.cmd {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
-		gap: 0.75rem;
-		padding: 0.6rem 0.6rem 0.6rem 1rem;
-		border-radius: 0.7rem;
-		background: var(--sl-color-black);
-		border: 1px solid var(--sl-color-gray-5);
+		gap: 0.6rem;
+		margin-top: 1.25rem;
+		padding: 0.65rem 0.65rem 0.65rem 1rem;
+		border-radius: 0.9rem;
+		background: #070d1f;
+		border: 1px solid rgb(169 184 224 / 0.16);
 		font-family: var(--tv-font-mono);
 	}
+	.prompt {
+		color: var(--tv-pine);
+		font-weight: 700;
+	}
 	.cmd code {
-		color: var(--sl-color-accent-high);
+		flex: 1;
+		color: var(--tv-gold-soft);
 		overflow-x: auto;
 		white-space: nowrap;
 	}
 	.copy {
 		flex-shrink: 0;
 		font: inherit;
-		font-size: var(--sl-text-xs);
-		padding: 0.35rem 0.7rem;
-		border-radius: 0.5rem;
-		border: 1px solid var(--sl-color-gray-5);
-		background: var(--sl-color-gray-6);
-		color: var(--sl-color-gray-2);
+		font-family: var(--tv-font-body);
+		font-size: 0.78rem;
+		font-weight: 600;
+		padding: 0.4rem 0.75rem;
+		border-radius: 0.6rem;
+		border: 1px solid rgb(169 184 224 / 0.22);
+		background: rgb(255 255 255 / 0.04);
+		color: var(--tv-frost);
 		cursor: pointer;
 	}
 	.copy:hover {
-		color: var(--sl-color-white);
-		border-color: var(--sl-color-gray-4);
+		color: var(--tv-snow);
 	}
 	.criteria {
-		margin: 1rem 0 1.25rem;
-		color: var(--sl-color-gray-2);
+		margin: 1.25rem 0 1.5rem;
+		color: #d6def5;
 	}
 	.criteria :global(ul) {
-		padding-left: 0;
+		display: grid;
+		gap: 0.5rem;
+		margin: 0;
+		padding: 0;
 		list-style: none;
 	}
 	.criteria :global(li) {
 		position: relative;
-		padding-left: 1.6rem;
-		margin: 0.35rem 0;
+		padding: 0.55rem 0.8rem 0.55rem 2.4rem;
+		border-radius: 0.8rem;
+		background: rgb(255 255 255 / 0.03);
+		border: 1px solid rgb(169 184 224 / 0.08);
 	}
 	.criteria :global(li)::before {
-		content: '☐';
+		content: '';
 		position: absolute;
-		left: 0;
-		color: var(--tv-pine);
+		left: 0.8rem;
+		top: 0.85rem;
+		width: 0.95rem;
+		height: 0.95rem;
+		border-radius: 0.3rem;
+		border: 2px solid var(--tv-pine);
+	}
+	.criteria :global(code) {
+		font-family: var(--tv-font-mono);
+		font-size: 0.86em;
+		color: var(--tv-gold-soft);
 	}
 	.done-btn {
 		width: 100%;
 		font: inherit;
-		font-weight: 700;
-		font-size: var(--sl-text-base);
-		padding: 0.9rem 1rem;
-		border-radius: 0.8rem;
+		font-weight: 800;
+		font-size: 1.05rem;
+		padding: 1rem;
+		border-radius: 1rem;
 		border: 0;
 		cursor: pointer;
 		color: #1d1300;
 		background: linear-gradient(180deg, var(--tv-gold-soft), var(--tv-gold));
-		box-shadow: 0 6px 20px -6px color-mix(in srgb, var(--tv-gold) 70%, transparent);
+		box-shadow: 0 10px 28px -8px rgb(245 196 81 / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.6);
 		transition: transform 0.2s var(--tv-ease-spring), box-shadow 0.2s;
 	}
 	.done-btn:hover {
@@ -150,7 +292,7 @@ const { day, cmd = `./techvent check ${day}` } = Astro.props;
 	.tv-check[data-done] .done-btn {
 		color: white;
 		background: linear-gradient(180deg, var(--tv-pine), var(--tv-pine-deep));
-		box-shadow: 0 6px 20px -6px color-mix(in srgb, var(--tv-pine) 70%, transparent);
+		box-shadow: 0 10px 28px -8px rgb(47 191 143 / 0.7);
 	}
 	.tv-check[data-done] .when-open {
 		display: none;
@@ -159,7 +301,72 @@ const { day, cmd = `./techvent check ${day}` } = Astro.props;
 		display: inline;
 	}
 	.when-done :global(small) {
-		font-weight: 400;
+		font-weight: 500;
 		opacity: 0.8;
+	}
+
+	/* Folgekarte erst nach dem Abhaken */
+	.next {
+		display: none;
+		margin-top: 1rem;
+	}
+	.tv-check[data-done] .next {
+		display: block;
+		animation: reveal 0.5s var(--tv-ease-out);
+	}
+	@keyframes reveal {
+		from {
+			opacity: 0;
+			transform: translateY(8px);
+		}
+	}
+	.next-card {
+		display: grid;
+		gap: 0.15rem;
+		padding: 1rem 1.25rem;
+		border-radius: 1rem;
+		text-decoration: none;
+		background: rgb(245 196 81 / 0.08);
+		border: 1px solid rgb(245 196 81 / 0.35);
+		transition: transform 0.2s var(--tv-ease-spring);
+	}
+	.next-card:hover {
+		transform: translateY(-2px);
+	}
+	.next-kicker {
+		font-size: 0.75rem;
+		font-weight: 800;
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+		color: var(--tv-gold);
+	}
+	.next-title {
+		font-family: var(--tv-font-display);
+		font-size: 1.25rem;
+		font-weight: 700;
+		color: var(--tv-snow);
+	}
+	.next-when {
+		font-size: 0.9rem;
+		font-weight: 600;
+		color: var(--tv-gold-soft);
+	}
+	.next-card[data-locked] {
+		pointer-events: none;
+		background: rgb(255 255 255 / 0.03);
+		border-color: rgb(169 184 224 / 0.2);
+	}
+	:global(.tv-confetti) {
+		position: fixed;
+		inset: 0;
+		width: 100vw;
+		height: 100vh;
+		pointer-events: none;
+		z-index: 100;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.tv-check[data-done] .next {
+			animation: none;
+		}
 	}
 </style>

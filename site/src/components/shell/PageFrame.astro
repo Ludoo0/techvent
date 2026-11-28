@@ -1,0 +1,44 @@
+---
+/**
+ * Ersetzt Starlights Doku-Rahmen (Kopfzeile + Seitenleiste) durch das Techvent-Erlebnis-Layout:
+ * feste Kopfzeile, Lesefortschritt, vollbreiter Türchen-Hero, Inhalt, Kalender-Overlay, Mobil-Leiste.
+ * Der Sidebar-Slot wird bewusst nicht gerendert, die Navigation läuft über den Kalender.
+ */
+import CalendarDrawer from './CalendarDrawer.astro';
+import LessonHero from './LessonHero.astro';
+import MobileBar from './MobileBar.astro';
+import ReadingProgress from './ReadingProgress.astro';
+---
+
+<div class="tv-page">
+	<header class="tv-header"><slot name="header" /></header>
+	<ReadingProgress />
+	<LessonHero />
+	<div class="tv-main-frame"><slot /></div>
+	<CalendarDrawer />
+	<MobileBar />
+</div>
+
+<style>
+	.tv-page {
+		min-height: 100vh;
+	}
+	.tv-header {
+		position: fixed;
+		inset: 0 0 auto 0;
+		z-index: 50;
+		height: var(--tv-header-h);
+		padding: 0 clamp(0.75rem, 3vw, 1.5rem);
+		background: rgb(6 11 26 / 0.72);
+		border-bottom: 1px solid rgb(169 184 224 / 0.1);
+		backdrop-filter: blur(14px) saturate(1.2);
+	}
+	.tv-main-frame {
+		padding-bottom: 4rem;
+	}
+	@media (max-width: 50rem) {
+		.tv-main-frame {
+			padding-bottom: 7rem; /* Platz für die Mobil-Leiste */
+		}
+	}
+</style>

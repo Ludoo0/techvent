@@ -1,0 +1,31 @@
+---
+import Pagination from 'virtual:starlight/components/Pagination';
+import { SEASON_YEAR } from '../../data/days';
+---
+
+<footer class="tv-footer">
+	<Pagination />
+	<p class="meta">
+		<strong>Techvent {SEASON_YEAR}</strong> · Inhalte <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de">CC BY-SA 4.0</a>, Code MIT ·
+		🔒 Kein Tracking, dein Fortschritt bleibt in deinem Browser.
+	</p>
+</footer>
+
+<style>
+	.tv-footer {
+		margin-top: 4rem;
+		display: grid;
+		gap: 2rem;
+	}
+	.meta {
+		margin: 0;
+		font-size: 0.82rem;
+		color: var(--tv-frost-dim);
+	}
+	.meta strong {
+		color: var(--tv-frost);
+	}
+	.meta a {
+		color: var(--tv-frost);
+	}
+</style>

@@ -1,0 +1,48 @@
+---
+/** Zwei Spalten: links die Abschnitts-Leiste (sticky), rechts der Inhalt. Das rechte Inhaltsverzeichnis entfällt. */
+import SectionRail from './SectionRail.astro';
+import { railItems } from './sections';
+
+const hasRail = railItems(Astro.locals.starlightRoute).length > 0;
+---
+
+<div class:list={['tv-layout', { 'has-rail': hasRail }]}>
+	{
+		hasRail && (
+			<aside class="rail-col">
+				<SectionRail />
+			</aside>
+		)
+	}
+	<div class="content-col"><slot /></div>
+</div>
+
+<style>
+	.tv-layout {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 3rem;
+		max-width: 64rem;
+		margin: 0 auto;
+		padding: clamp(2rem, 4vw, 3rem) clamp(1rem, 4vw, 1.5rem) 0;
+	}
+	.rail-col {
+		display: none;
+	}
+	.content-col {
+		width: 100%;
+		max-width: 49rem;
+		margin-inline: auto;
+	}
+	@media (min-width: 64rem) {
+		.tv-layout.has-rail {
+			grid-template-columns: 12rem minmax(0, 1fr);
+		}
+		.rail-col {
+			display: block;
+		}
+	}
+	:global(html[data-tv-locked]) .tv-layout {
+		display: none;
+	}
+</style>

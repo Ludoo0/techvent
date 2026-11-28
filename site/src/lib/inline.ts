@@ -27,6 +27,20 @@ window.__tvProgress = (function () {
 `;
 
 /**
+ * Stufe: setzt `html[data-tv-level]` aus der gespeicherten Tab-Wahl (Starlight-syncKey `tv-level`),
+ * damit Stufen-Schalter und Missions-Kopf schon beim ersten Paint stimmen. Default: cookie.
+ * Labels müssen zu `levelTabLabel()` in progress.ts passen.
+ */
+export const levelJs = `
+(function () {
+	var labels = { '🍪 Plätzchen': 'cookie', '🎄 Tannenbaum': 'tree', '🦌 Rentier': 'reindeer' };
+	var stored = null;
+	try { stored = localStorage.getItem('starlight-synced-tabs__tv-level'); } catch (e) {}
+	document.documentElement.dataset.tvLevel = labels[stored] || 'cookie';
+})();
+`;
+
+/**
  * Suche: Treffer noch gesperrter Türchen ausblenden. Der Pagefind-Index enthält alle Türchen,
  * gefiltert wird nach dem heutigen Datum im Browser, damit braucht es keinen täglichen Rebuild.
  */

@@ -2,7 +2,8 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import { days, daySlug, pad, weekLabels, weekOf, SEASON_YEAR } from './src/data/days';
-import { adventDayJs, searchFilterJs } from './src/lib/inline';
+import { adventDayJs, levelJs, searchFilterJs } from './src/lib/inline';
+import rehypeSections from './src/lib/rehype-sections.mjs';
 
 const SITE_URL = process.env.SITE_URL ?? 'http://localhost:4321';
 const BASE_PATH = process.env.BASE_PATH ?? '/';
@@ -19,6 +20,7 @@ export default defineConfig({
 	base: BASE_PATH,
 	trailingSlash: 'always',
 	devToolbar: { enabled: false },
+	markdown: { rehypePlugins: [rehypeSections] },
 	integrations: [
 		starlight({
 			title: 'Techvent',
@@ -31,7 +33,7 @@ export default defineConfig({
 				{ tag: 'meta', attrs: { property: 'og:image', content: new URL('og.png', new URL(BASE_PATH, SITE_URL)).href } },
 				{ tag: 'meta', attrs: { name: 'twitter:card', content: 'summary_large_image' } },
 				// Datum + Fortschritt vor dem ersten Zeichnen; blendet Suchtreffer gesperrter Türchen aus
-				{ tag: 'script', content: adventDayJs(SEASON_YEAR) + searchFilterJs },
+				{ tag: 'script', content: adventDayJs(SEASON_YEAR) + levelJs + searchFilterJs },
 			],
 			social: [{ icon: 'github', label: 'Werkstatt-Template auf GitHub', href: 'https://github.com/Ludoo0/techvent-werkstatt' }],
 			customCss: [
@@ -40,13 +42,22 @@ export default defineConfig({
 				'@fontsource-variable/jetbrains-mono',
 				'./src/styles/tokens.css',
 				'./src/styles/starlight.css',
+				'./src/styles/lesson.css',
 			],
+			// Erlebnis-Layout statt Doku-Rahmen (siehe src/components/shell/)
 			components: {
-				PageTitle: './src/components/overrides/PageTitle.astro',
+				PageFrame: './src/components/shell/PageFrame.astro',
+				Header: './src/components/shell/Header.astro',
+				TwoColumnContent: './src/components/shell/TwoColumnContent.astro',
+				ContentPanel: './src/components/shell/ContentPanel.astro',
+				PageTitle: './src/components/shell/Empty.astro',
+				Footer: './src/components/shell/Footer.astro',
+				ThemeProvider: './src/components/shell/ThemeProvider.astro',
+				ThemeSelect: './src/components/shell/Empty.astro',
 				Pagination: './src/components/overrides/Pagination.astro',
 			},
 			expressiveCode: {
-				themes: ['night-owl', 'min-light'],
+				themes: ['night-owl'],
 				// Lange Codezeilen umbrechen statt horizontal scrollen; ASCII-Diagramme (text) behalten ihre Form.
 				defaultProps: {
 					wrap: true,

@@ -1,0 +1,175 @@
+---
+import { railItems } from './sections';
+
+interface Props {
+	variant?: 'rail' | 'sheet';
+}
+const { variant = 'rail' } = Astro.props;
+const items = railItems(Astro.locals.starlightRoute);
+---
+
+{
+	items.length > 0 && (
+		<nav class={`tv-rail tv-rail--${variant}`} aria-label="Abschnitte dieser Seite">
+			{variant === 'rail' && <p class="rail-title">Auf dieser Seite</p>}
+			<ol>
+				{items.map((i) => (
+					<li>
+						<a href={`#${i.id}`} data-target={i.id} title={i.title}>
+							<span class="dot" aria-hidden="true">
+								{i.icon}
+							</span>
+							<span class="label">{i.label}</span>
+						</a>
+					</li>
+				))}
+			</ol>
+		</nav>
+	)
+}
+
+<script>
+	// Scroll-Spy: markiert den aktuellen Abschnitt, alles davor gilt als gelesen.
+	const rails = [...document.querySelectorAll<HTMLElement>('.tv-rail')];
+	if (rails.length) {
+		const ids = [...new Set([...document.querySelectorAll<HTMLAnchorElement>('.tv-rail a[data-target]')].map((a) => a.dataset.target!))];
+		const targets = ids.map((id) => document.getElementById(id)).filter((el): el is HTMLElement => Boolean(el));
+
+		const update = () => {
+			const line = window.innerHeight * 0.35;
+			let active = targets[0]?.id;
+			for (const t of targets) {
+				if (t.getBoundingClientRect().top <= line) active = t.id;
+			}
+			// Ganz unten angekommen: letzter Abschnitt ist aktiv
+			if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) active = targets.at(-1)?.id;
+			const activeIndex = ids.indexOf(active ?? '');
+			for (const rail of rails) {
+				rail.querySelectorAll<HTMLAnchorElement>('a[data-target]').forEach((a) => {
+					const idx = ids.indexOf(a.dataset.target!);
+					a.toggleAttribute('data-active', idx === activeIndex);
+					a.toggleAttribute('data-read', idx < activeIndex);
+					if (idx === activeIndex) a.setAttribute('aria-current', 'location');
+					else a.removeAttribute('aria-current');
+				});
+			}
+		};
+		let ticking = false;
+		window.addEventListener(
+			'scroll',
+			() => {
+				if (ticking) return;
+				ticking = true;
+				requestAnimationFrame(() => {
+					update();
+					ticking = false;
+				});
+			},
+			{ passive: true },
+		);
+		window.addEventListener('resize', update);
+		update();
+	}
+</script>
+
+<style>
+	.tv-rail--rail {
+		position: sticky;
+		top: calc(var(--tv-header-h) + 2rem);
+	}
+	.rail-title {
+		margin: 0 0 0.9rem;
+		font-size: 0.72rem;
+		font-weight: 700;
+		text-transform: uppercase;
+		letter-spacing: 0.12em;
+		color: var(--tv-frost-dim);
+	}
+	ol {
+		position: relative;
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		gap: 0.35rem;
+	}
+	/* Verbindungslinie hinter den Punkten */
+	.tv-rail--rail ol::before {
+		content: '';
+		position: absolute;
+		left: 1.05rem;
+		top: 1rem;
+		bottom: 1rem;
+		width: 2px;
+		background: rgb(169 184 224 / 0.15);
+		border-radius: 2px;
+	}
+	a {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		padding: 0.35rem 0.6rem 0.35rem 0;
+		border-radius: 0.75rem;
+		text-decoration: none;
+		color: var(--tv-frost-dim);
+		font-size: 0.92rem;
+		font-weight: 600;
+		transition: color 0.2s;
+	}
+	a:hover {
+		color: var(--tv-snow);
+	}
+	.dot {
+		position: relative;
+		z-index: 1;
+		display: grid;
+		place-items: center;
+		width: 2.1rem;
+		height: 2.1rem;
+		flex-shrink: 0;
+		border-radius: 50%;
+		font-size: 0.95rem;
+		background: var(--tv-night-900);
+		border: 2px solid rgb(169 184 224 / 0.2);
+		filter: grayscale(0.7);
+		opacity: 0.75;
+		transition: all 0.25s var(--tv-ease-out);
+	}
+	a[data-read] {
+		color: var(--tv-frost);
+	}
+	a[data-read] .dot {
+		filter: none;
+		opacity: 1;
+		border-color: var(--tv-pine);
+	}
+	a[data-active] {
+		color: var(--tv-snow);
+	}
+	a[data-active] .dot {
+		filter: none;
+		opacity: 1;
+		border-color: var(--tv-gold);
+		box-shadow: 0 0 0 4px rgb(245 196 81 / 0.15), 0 0 18px rgb(245 196 81 / 0.45);
+		transform: scale(1.08);
+	}
+
+	.tv-rail--sheet ol {
+		gap: 0.25rem;
+	}
+	.tv-rail--sheet a {
+		padding: 0.6rem 0.75rem;
+		font-size: 1rem;
+		color: var(--tv-frost);
+		background: rgb(255 255 255 / 0.03);
+	}
+	.tv-rail--sheet a[data-active] {
+		background: rgb(245 196 81 / 0.1);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.dot {
+			transition: none;
+		}
+	}
+</style>

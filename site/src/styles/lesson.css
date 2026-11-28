@@ -1,0 +1,220 @@
+/*
+ * Lesebereich der Lektionen im Erlebnis-Layout.
+ * Starlights eigene Regeln liegen in Cascade-Layern, diese Datei ist ungelayert und gewinnt daher.
+ */
+
+/* ---------- Typografie ---------- */
+.sl-markdown-content {
+	font-size: var(--sl-text-body);
+	line-height: var(--sl-line-height);
+	color: #d6def5;
+}
+.sl-markdown-content :is(h2, h3, h4):not(:where(.not-content *)) {
+	font-family: var(--tv-font-display);
+	font-variation-settings: 'SOFT' 80, 'opsz' 72;
+	font-weight: 700;
+	letter-spacing: -0.015em;
+	color: var(--tv-snow);
+	text-wrap: balance;
+}
+.sl-markdown-content h2:not(:where(.not-content *)) {
+	font-size: clamp(1.6rem, 3vw, 2.1rem);
+	line-height: 1.15;
+}
+.sl-markdown-content h3:not(:where(.not-content *)) {
+	font-size: 1.35rem;
+	margin-top: 2.25rem;
+}
+.sl-markdown-content strong {
+	color: var(--tv-snow);
+}
+.sl-markdown-content a:not(:where(.not-content *)) {
+	color: var(--tv-gold-soft);
+	text-decoration-color: rgb(245 196 81 / 0.45);
+	text-underline-offset: 0.2em;
+}
+.sl-markdown-content a:not(:where(.not-content *)):hover {
+	text-decoration-color: currentColor;
+}
+.sl-markdown-content :not(pre) > code:not(:where(.not-content *)) {
+	padding: 0.12em 0.4em;
+	border-radius: 0.4rem;
+	font-size: 0.88em;
+	color: var(--tv-gold-soft);
+	background: rgb(245 196 81 / 0.1);
+	border: 1px solid rgb(245 196 81 / 0.18);
+}
+.sl-markdown-content .sl-anchor-link {
+	opacity: 0;
+}
+.sl-markdown-content .sl-heading-wrapper:hover .sl-anchor-link,
+.sl-markdown-content .sl-anchor-link:focus-visible {
+	opacity: 1;
+}
+
+/* ---------- Abschnitte als Karten (rehype-sections) ---------- */
+.tv-section {
+	--kind: var(--tv-gold);
+	position: relative;
+	margin-top: 3rem !important;
+	padding: clamp(1.4rem, 3.5vw, 2.5rem);
+	border-radius: 1.6rem;
+	background:
+		radial-gradient(60% 40% at 100% 0%, color-mix(in srgb, var(--kind) 10%, transparent), transparent 70%),
+		rgb(19 33 74 / 0.45);
+	border: 1px solid rgb(169 184 224 / 0.12);
+	box-shadow: 0 30px 60px -40px rgb(0 0 0 / 0.9);
+}
+.tv-section::before {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	margin-bottom: 0.75rem;
+	padding: 0.25rem 0.7rem;
+	border-radius: 999px;
+	font-size: 0.72rem;
+	font-weight: 800;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: var(--kind);
+	background: color-mix(in srgb, var(--kind) 12%, transparent);
+	border: 1px solid color-mix(in srgb, var(--kind) 30%, transparent);
+}
+.tv-section--concept {
+	--kind: #9fb4ff;
+}
+.tv-section--concept::before {
+	content: 'Konzept · ca. 10 Min';
+}
+.tv-section--mission {
+	--kind: var(--tv-gold);
+	border-color: rgb(245 196 81 / 0.22);
+}
+.tv-section--mission::before {
+	content: 'Mission · ca. 15–20 Min';
+}
+.tv-section--other::before {
+	content: none;
+}
+.tv-section > .sl-heading-wrapper:first-child,
+.tv-section > h2:first-child {
+	margin-top: 0 !important;
+}
+
+/* ---------- Tabellen ---------- */
+.sl-markdown-content table:not(:where(.not-content *)) {
+	display: block;
+	overflow-x: auto;
+	border-collapse: separate;
+	border-spacing: 0;
+	border: 1px solid rgb(169 184 224 / 0.14);
+	border-radius: 1rem;
+	font-size: 0.95rem;
+}
+.sl-markdown-content :is(th, td):not(:where(.not-content *)) {
+	padding: 0.65rem 0.9rem;
+	border-bottom: 1px solid rgb(169 184 224 / 0.1);
+}
+.sl-markdown-content th:not(:where(.not-content *)) {
+	background: rgb(11 21 48 / 0.6);
+	color: var(--tv-snow);
+	font-weight: 700;
+	text-align: left;
+}
+.sl-markdown-content tr:last-child td {
+	border-bottom: 0;
+}
+.sl-markdown-content tbody tr:hover td {
+	background: rgb(255 255 255 / 0.02);
+}
+
+/* ---------- Asides ---------- */
+.starlight-aside {
+	border: 1px solid color-mix(in srgb, var(--sl-color-asides-border) 45%, transparent);
+	border-inline-start: 4px solid var(--sl-color-asides-border);
+	border-radius: 1rem;
+	background: color-mix(in srgb, var(--sl-color-asides-border) 9%, rgb(11 21 48 / 0.6));
+	padding: 1rem 1.2rem;
+}
+.starlight-aside__title {
+	font-family: var(--tv-font-display);
+	font-size: 1.05rem;
+}
+
+/* ---------- Steps ---------- */
+.sl-steps > li::before {
+	background: linear-gradient(180deg, var(--tv-gold-soft), var(--tv-gold)) !important;
+	color: #1d1300 !important;
+	font-weight: 800 !important;
+	box-shadow: 0 0 0 4px rgb(245 196 81 / 0.12);
+}
+.sl-steps > li::after {
+	background: rgb(245 196 81 / 0.25) !important;
+}
+
+/* ---------- Code-Blöcke ---------- */
+.expressive-code .frame {
+	box-shadow: 0 20px 40px -24px rgb(0 0 0 / 0.9) !important;
+}
+.expressive-code figure {
+	border-radius: 0.9rem !important;
+}
+
+/* ---------- Tabs (Choice) ---------- */
+.sl-markdown-content starlight-tabs [role='tablist'] {
+	gap: 0.35rem;
+	border-bottom: 0 !important;
+	padding: 0.25rem;
+	border-radius: 999px;
+	background: rgb(11 21 48 / 0.6);
+	border: 1px solid rgb(169 184 224 / 0.14) !important;
+	width: max-content;
+	max-width: 100%;
+}
+.sl-markdown-content starlight-tabs [role='tab'] {
+	border-radius: 999px;
+	padding: 0.35rem 0.9rem !important;
+	box-shadow: none !important;
+	font-size: 0.9rem;
+}
+.sl-markdown-content starlight-tabs [role='tab'][aria-selected='true'] {
+	background: rgb(255 255 255 / 0.1);
+	color: var(--tv-snow);
+}
+
+/* Stufen-Tabs der Mission: gesteuert über den Stufen-Schalter, die Tab-Leiste selbst ist versteckt */
+.tv-levels starlight-tabs > .tablist-wrapper {
+	display: none;
+}
+.tv-levels starlight-tabs [role='tabpanel'] {
+	margin-top: 0 !important;
+}
+
+/* ---------- Bewegung ---------- */
+@media (prefers-reduced-motion: no-preference) {
+	.tv-section,
+	.sl-markdown-content > .briefing {
+		animation: rise 0.6s var(--tv-ease-out) both;
+	}
+	@keyframes rise {
+		from {
+			opacity: 0;
+			transform: translateY(14px);
+		}
+	}
+}
+
+/* ---------- Starlight-Karten (z. B. Tag 0) ---------- */
+.sl-markdown-content .card {
+	border-radius: 1.2rem;
+	border: 1px solid rgb(169 184 224 / 0.14);
+	background: rgb(6 11 26 / 0.45);
+	padding: 1.25rem 1.4rem;
+}
+.sl-markdown-content .card .title {
+	font-family: var(--tv-font-display);
+	font-size: 1.25rem;
+}
+.sl-markdown-content .card .icon {
+	border-radius: 0.6rem;
+}

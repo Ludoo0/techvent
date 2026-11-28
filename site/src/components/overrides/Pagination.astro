@@ -1,33 +1,37 @@
 ---
-import Default from '@astrojs/starlight/components/Pagination.astro';
 import { areas } from '../../data/areas';
 import { getDay, daySlug, pad } from '../../data/days';
 import { withBase } from '../../lib/url';
 
 const tv = Astro.locals.starlightRoute.entry.data.techvent;
-const prev = tv ? getDay(tv.day - 1) : undefined;
-const next = tv ? getDay(tv.day + 1) : undefined;
+const id = Astro.locals.starlightRoute.entry.id;
+const current = tv?.day ?? 0; // Tag 0 = Werkstatt einrichten
+const prev = current > 1 ? getDay(current - 1) : undefined;
+const next = getDay(current + 1);
+const showNav = Boolean(tv) || id === 'start';
 ---
 
 {
-	!tv ? (
-		<Default />
-	) : (
+	showNav && (
 		<nav class="tv-pager" aria-label="Türchen-Navigation">
 			{prev ? (
 				<a href={withBase(`${daySlug(prev.day)}/`)} rel="prev" style={`--area: ${areas[prev.area].color}`}>
 					<span class="dir">← Türchen {pad(prev.day)}</span>
 					<span class="title">{prev.title}</span>
 				</a>
-			) : (
+			) : current === 1 ? (
 				<a href={withBase('start/')} rel="prev" style="--area: var(--tv-gold)">
 					<span class="dir">← Tag 0</span>
 					<span class="title">Werkstatt einrichten</span>
 				</a>
+			) : (
+				<span />
 			)}
 			{next ? (
-				<a href={withBase(`${daySlug(next.day)}/`)} rel="next" style={`--area: ${areas[next.area].color}`}>
-					<span class="dir">Türchen {pad(next.day)} →</span>
+				<a href={withBase(`${daySlug(next.day)}/`)} rel="next" data-day={next.day} style={`--area: ${areas[next.area].color}`}>
+					<span class="dir">
+						Türchen {pad(next.day)} <span class="when" /> →
+					</span>
 					<span class="title">{next.title}</span>
 				</a>
 			) : (
@@ -40,23 +44,37 @@ const next = tv ? getDay(tv.day + 1) : undefined;
 	)
 }
 
+<script>
+	import { adventDay } from '../../lib/dates';
+	const next = document.querySelector<HTMLAnchorElement>('.tv-pager a[rel="next"][data-day]');
+	if (next) {
+		const wait = Number(next.dataset.day) - adventDay();
+		if (wait > 0) {
+			next.dataset.locked = '';
+			next.querySelector('.when')!.textContent = wait === 1 ? '· öffnet morgen' : `· öffnet am ${next.dataset.day}.12.`;
+		}
+	}
+</script>
+
 <style>
 	.tv-pager {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
 		gap: 1rem;
 	}
 	a {
 		position: relative;
 		display: grid;
-		gap: 0.2rem;
-		padding: 1rem 1.2rem;
-		border-radius: var(--tv-radius);
-		border: 1px solid var(--sl-color-gray-5);
-		background: var(--sl-color-gray-6);
+		gap: 0.25rem;
+		padding: 1.15rem 1.3rem;
+		border-radius: 1.1rem;
+		border: 1px solid rgb(169 184 224 / 0.16);
+		background:
+			radial-gradient(120% 120% at 0% 0%, color-mix(in srgb, var(--area) 14%, transparent), transparent 60%),
+			rgb(19 33 74 / 0.6);
 		text-decoration: none;
 		overflow: hidden;
-		transition: border-color 0.2s, transform 0.2s var(--tv-ease-spring);
+		transition: border-color 0.2s, transform 0.25s var(--tv-ease-spring);
 	}
 	a::before {
 		content: '';
@@ -73,16 +91,23 @@ const next = tv ? getDay(tv.day + 1) : undefined;
 	}
 	a:hover {
 		border-color: var(--area);
-		transform: translateY(-2px);
+		transform: translateY(-3px);
+	}
+	a[data-locked] {
+		opacity: 0.75;
 	}
 	.dir {
-		font-size: var(--sl-text-sm);
-		color: var(--sl-color-gray-3);
+		font-size: 0.85rem;
+		font-weight: 600;
+		color: var(--tv-frost-dim);
+	}
+	.when {
+		color: var(--tv-gold-soft);
 	}
 	.title {
 		font-family: var(--tv-font-display);
-		font-size: var(--sl-text-xl);
-		font-weight: 650;
-		color: var(--sl-color-white);
+		font-size: 1.3rem;
+		font-weight: 700;
+		color: var(--tv-snow);
 	}
 </style>

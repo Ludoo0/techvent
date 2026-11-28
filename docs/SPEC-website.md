@@ -16,7 +16,7 @@ Nicht-Ziele (v1): Accounts, Kommentare, Server-seitige Fortschrittsspeicherung, 
 | Bereich | Wahl | Begründung |
 |---|---|---|
 | Framework | **Astro** (aktuelle Major) | Statisch, schnell, Inseln nur wo nötig |
-| Doku-Layer | **Starlight** | Navigation, Suche (Pagefind), Dark/Light, Tabs, Code-Blöcke (Expressive Code), i18n-fähig |
+| Doku-Layer | **Starlight** (Rahmen per Overrides ersetzt) | Content Collections, Suche (Pagefind), Tabs, Code-Blöcke (Expressive Code) |
 | Inhalte | MDX in Content Collections, Zod-Schema | Typisiertes Frontmatter, eigene Komponenten im Text |
 | Styling | Plain CSS mit Custom Properties | Kein Tailwind nötig; Starlight-Variablen überschreiben |
 | Fonts | Fontsource (self-hosted) | Keine Drittanbieter-Requests |
@@ -126,47 +126,25 @@ Chips aller Bereiche in ihren Farben mit Anzahl Türchen.
 ### Footer
 Lizenz (Inhalte CC BY-SA 4.0, Code MIT), „Kein Tracking. Dein Fortschritt bleibt in deinem Browser.“, Link „Fortschritt zurücksetzen“.
 
-## 6. Lektionsseite
+## 6. Lektionsseite (Erlebnis-Layout, Stand 28.11.2026)
 
-### Frontmatter-Schema (`src/content.config.ts`, erweitert Starlight `docsSchema`)
+Ziel: Eine Lektion soll sich wie das Öffnen eines Türchens anfühlen, nicht wie eine Dokumentation. **Immer dunkel**, gleicher Look wie die Startseite.
 
-```ts
-techvent: z.object({
-  day: z.number().int().min(1).max(24),
-  area: z.enum([...areaKeys]),
-  summary: z.string(),            // 1 Satz Teaser (Kalender, Meta-Description)
-  duration: z.number().default(30), // Minuten
-  platformPiece: z.string().optional(), // Beitrag zur Nordpol-Plattform
-  prerequisites: z.array(z.number()).default([]), // Tage
-  options: z.array(z.enum(['ai', 'hw', 'host', 'shell'])).default([]),
-  status: z.enum(['draft', 'ready']).default('draft'),
-}).optional()
-```
-
-### Aufbau
-
-1. **Lektions-Header** (Starlight-Override `PageTitle`): Türchen-Nummer als großes Badge, Titel, Chips (Bereich in Farbe, ⏱ Dauer, 🧱 Bauteil), Voraussetzungen als Links
-2. **Sperr-Hinweis**, falls das Türchen noch nicht offen ist: „Dieses Türchen öffnet sich am 9. Dezember.“ Inhalt, Inhaltsverzeichnis und Navigation sind ausgeblendet. Ein Inline-Script setzt die Sperre synchron vor dem Rendern des Inhalts, damit nichts aufblitzt. Es gibt bewusst keinen Spoiler-Knopf (Hinweis: Der Inhalt steht trotzdem im statischen HTML, die Sperre ist also nur ein Sichtschutz)
-3. **Inhalt** (MDX) mit Komponenten:
-
-| Komponente | Zweck |
+| Bereich | Verhalten |
 |---|---|
-| `<Briefing from="Frida">` | Story-Box: Avatar-Emoji, Name, Sprechblase, Pergament-/Funkspruch-Optik |
-| `<Concept>` | optionaler Rahmen „🧠 Konzept“, sonst normales Markdown |
-| `<Levels>` + `<Level kind="cookie\|tree\|reindeer">` | Starlight-`Tabs` mit `syncKey="tv-level"`, eigene Optik: drei große Tab-Buttons mit Emoji, Name, Kurzbeschreibung |
-| `<Choice kind="ai\|hw\|host\|shell">` + `TabItem`s | Options-Tabs mit `syncKey` je Typ (z. B. Gemini/Ollama) |
-| `<Check cmd="./techvent check 1">` | Kasten „✅ Türchen-Check“: Befehl zum Kopieren, Erfolgskriterien als Liste, Button **„Türchen als erledigt markieren“** (speichert Tag + aktive Stufe) |
-| `<Bonus>` | „🎁 Extra-Glühwein“-Box |
-| `<Portfolio>` | „💼 Portfolio-Satz“: Zitat auf Englisch, zum Kopieren |
-| `<Term>` | Fachbegriff mit Erklärung als Tooltip/Popover |
+| **Kopfzeile** (fest) | Wortmarke → Startseite, Button „Kalender“ (Overlay), Suche, Stufen-Schalter 🍪/🎄/🦌 („Deine Stufe“, gilt für alle Türchen) |
+| **Lesefortschritt** | 3-px-Balken unter der Kopfzeile mit 🛷 |
+| **Hero** | Polarlicht in Bereichsfarbe und Sterne. Halb geöffnetes Türchen mit Nummer, dahinter leuchtet das Bereichs-Icon. Sonderoptik für Bau-Tag, Nikolaus und Bescherung. Eyebrow (Türchen, Datum, Sonderart), Titel (`h1#_top`), Teaser, Chips (Bereich, Dauer, Bauteil, Erledigt-Status), Voraussetzungen |
+| **Gesperrt** | Hero bleibt, darunter Sperrkarte mit Datum, Countdown, „Zum heutigen Türchen N“ und „Zum Kalender“. Inhalt, Rail und Navigation sind ausgeblendet, gesetzt vor dem ersten Paint |
+| **Abschnittsleiste** (≥ 64rem) | Briefing, alle H2, Check, Bonus. Scroll-Spy: aktiv = Gold, gelesen = Grün. Mobil als Bottom-Sheet („Abschnitte“) |
+| **Inhalt** | Lesespalte max. 49rem, Text 1.0625rem / 1.75. Briefing als Funkspruch (Figur, Akzentfarbe, Sprechblase). Konzept und Mission als Karten mit Kicker („Konzept · ca. 10 Min“) |
+| **Mission** | Kopf „Deine Mission als 🎄 Tannenbaum“ plus großer Stufen-Schalter. Die Starlight-Tab-Leiste ist versteckt, angezeigt wird nur die gewählte Stufe |
+| **Check** | Terminal-Zeile mit Kopieren, Kriterien als Checkliste, Button „erledigt“ → Sternenregen (nicht bei reduced motion) und Folgekarte („Weiter: Türchen N“ bzw. „Öffnet morgen/in X Tagen“) |
+| **Seitenende** | Karten zu vorherigem und nächstem Türchen (gesperrt → „öffnet am …“), schlanker Footer |
+| **Kalender-Overlay** | `<dialog>` mit 24 Kacheln in Wochen-Reihen, Zustände heute/offen/erledigt/gesperrt, Links zu Startseite, Tag 0 und Über. Esc, Klick daneben und ✕ schließen ihn |
+| **Mobil** (< 50rem) | Kompakte Kopfzeile (Logo, Suche, Stufen-Emojis), schwebende untere Leiste: Kalender, Abschnitte, Nach oben |
 
-4. **Türchen-Navigation** (Override `Pagination`): „← Türchen 8“ / „Türchen 10 →“ als Karten mit Bereichsfarbe
-
-### Starlight-Theme
-- Dark-Mode der Lektionen nutzt die Nacht-Palette, Akzent Gold
-- Light-Mode: Papierweiß mit Gold
-- Headlines in Fraunces, Inline-Code mit leichtem Goldton
-- Expressive Code: Theme `night-owl` (dunkel) / `min-light` (hell)
+Komponenten in MDX bleiben unverändert (`Briefing`, `Levels`/`Level`, `Choice`, `Check`, `Bonus`, `Portfolio`, `Term`). Die Technik steht in `CLAUDE.md` unter „Website-Architektur“.
 
 ## 7. Datenmodell (Client)
 

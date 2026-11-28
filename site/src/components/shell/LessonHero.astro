@@ -1,0 +1,517 @@
+---
+import { areas } from '../../data/areas';
+import { daySlug, getDay, pad, weekdayOf, SEASON_YEAR } from '../../data/days';
+import { lockJs } from '../../lib/inline';
+import { withBase } from '../../lib/url';
+
+const route = Astro.locals.starlightRoute;
+const { title, description } = route.entry.data;
+const tv = route.entry.data.techvent;
+const area = tv ? areas[tv.area] : null;
+const meta = tv ? getDay(tv.day) : null;
+const kindLabel = { build: '🛷 Bau-Tag', nikolaus: '🎅 Nikolaus', finale: '🎁 Bescherung', normal: '' } as const;
+const pageIcons: Record<string, string> = { start: '🧰', ueber: '✨' };
+const icon = area?.icon ?? pageIcons[route.entry.id] ?? '📖';
+const accent = area?.color ?? '#f5c451';
+const prereqs = tv ? [...tv.prerequisites].sort((a, b) => a - b) : [];
+---
+
+<section class={`tv-hero ${tv ? 'is-lesson' : 'is-page'}`} style={`--area: ${accent}`} data-kind={meta?.kind ?? 'page'} data-day={tv?.day}>
+	{tv && <script is:inline set:html={lockJs(tv.day)} />}
+	<div class="sky" aria-hidden="true">
+		<div class="aurora a1"></div>
+		<div class="aurora a2"></div>
+		<div class="stars"></div>
+	</div>
+
+	<div class="hero-inner">
+		{
+			tv ? (
+				<div class="door" aria-hidden="true">
+					<div class="door-inside">
+						<span class="inside-icon">{icon}</span>
+					</div>
+					<div class="door-cover">
+						<span class="perf" />
+						<span class="cover-num">{tv.day}</span>
+						<span class="knob" />
+					</div>
+				</div>
+			) : (
+				<div class="page-icon" aria-hidden="true">
+					{icon}
+				</div>
+			)
+		}
+
+		<div class="info">
+			{
+				tv && area && (
+					<p class="eyebrow">
+						<span>Türchen {pad(tv.day)}</span>
+						<span class="sep">·</span>
+						<span>
+							{weekdayOf(tv.day)} {tv.day}. Dezember
+						</span>
+						{meta && kindLabel[meta.kind] && (
+							<>
+								<span class="sep">·</span>
+								<span class="kind">{kindLabel[meta.kind]}</span>
+							</>
+						)}
+					</p>
+				)
+			}
+			{!tv && <p class="eyebrow">Techvent</p>}
+
+			<h1 id="_top">{title}</h1>
+			<p class="summary">{tv?.summary ?? description}</p>
+
+			{
+				tv && area && (
+					<ul class="chips">
+						<li class="chip area">
+							{area.icon} {area.label}
+						</li>
+						<li class="chip">⏱ ~{tv.duration} Min</li>
+						{tv.platformPiece && <li class="chip piece">🧱 {tv.platformPiece}</li>}
+						<li class="chip done-chip" hidden>
+							✅ <span class="done-text">Erledigt</span>
+						</li>
+					</ul>
+				)
+			}
+			{
+				prereqs.length > 0 && (
+					<p class="prereq">
+						🔗 Baut auf{' '}
+						{prereqs.map((p, i) => (
+							<>
+								{i > 0 && ', '}
+								<a href={withBase(`${daySlug(p)}/`)}>Türchen {p}</a>
+							</>
+						))}
+					</p>
+				)
+			}
+		</div>
+	</div>
+
+	{
+		tv && (
+			<div class="lock" role="status">
+				<div class="lock-card">
+					<span class="lock-icon" aria-hidden="true">
+						🔒
+					</span>
+					<div class="lock-text">
+						<p class="lock-title">
+							Dieses Türchen öffnet sich am {tv.day}. Dezember {SEASON_YEAR}.
+						</p>
+						<p class="lock-sub">
+							<span class="countdown">Kein Spicken, Wichtel!</span> Bis dahin wartet hier eine Überraschung auf dich. 🎁
+						</p>
+					</div>
+					<div class="lock-actions">
+						<a class="btn-primary today-link" href={withBase('')} hidden>
+							Zum heutigen Türchen
+						</a>
+						<a class="btn-ghost" href={withBase('')}>
+							Zum Kalender
+						</a>
+					</div>
+				</div>
+			</div>
+		)
+	}
+</section>
+
+<script>
+	import { adventDay } from '../../lib/dates';
+	import { load, levels, PROGRESS_EVENT } from '../../lib/progress';
+	import { withBase } from '../../lib/url';
+
+	const hero = document.querySelector<HTMLElement>('.tv-hero.is-lesson');
+	if (hero) {
+		const day = Number(hero.dataset.day);
+		const a = adventDay();
+
+		// Sperrkarte: Countdown und Link zum heutigen Türchen
+		const wait = day - a;
+		const countdown = hero.querySelector('.countdown');
+		if (countdown && wait > 0) countdown.textContent = wait === 1 ? 'Nur noch 1 Tag!' : `Noch ${wait} Tage.`;
+		const todayLink = hero.querySelector<HTMLAnchorElement>('.today-link');
+		if (todayLink && a >= 1 && a <= 24) {
+			todayLink.href = withBase(`tag/${String(a).padStart(2, '0')}/`);
+			todayLink.textContent = `Zum heutigen Türchen ${a}`;
+			todayLink.hidden = false;
+		}
+
+		// Erledigt-Status im Hero
+		const chip = hero.querySelector<HTMLElement>('.done-chip');
+		const render = () => {
+			const done = load().done[day];
+			if (!chip) return;
+			chip.hidden = !done;
+			chip.querySelector('.done-text')!.textContent = done?.level ? `Erledigt als ${levels[done.level].emoji} ${levels[done.level].label}` : 'Erledigt';
+		};
+		render();
+		window.addEventListener(PROGRESS_EVENT, render);
+	}
+</script>
+
+<style>
+	.tv-hero {
+		position: relative;
+		isolation: isolate;
+		overflow: hidden;
+		padding: calc(var(--tv-header-h) + clamp(2rem, 5vw, 4rem)) 1.5rem clamp(2.5rem, 5vw, 4rem);
+		border-bottom: 1px solid rgb(169 184 224 / 0.08);
+	}
+	.sky {
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		background: linear-gradient(180deg, var(--tv-night-950), var(--tv-night-900));
+	}
+	.sky::after {
+		content: '';
+		position: absolute;
+		inset: auto 0 0 0;
+		height: 40%;
+		background: linear-gradient(to bottom, transparent, var(--tv-night-900));
+	}
+	.aurora {
+		position: absolute;
+		border-radius: 50%;
+		filter: blur(80px);
+		mix-blend-mode: screen;
+		animation: drift 28s ease-in-out infinite alternate;
+	}
+	.a1 {
+		width: 55%;
+		height: 70%;
+		left: -10%;
+		top: -20%;
+		background: var(--area);
+		opacity: 0.28;
+	}
+	.a2 {
+		width: 50%;
+		height: 60%;
+		right: -10%;
+		top: -25%;
+		background: var(--tv-aurora-2);
+		opacity: 0.3;
+		animation-duration: 34s;
+		animation-delay: -10s;
+	}
+	@keyframes drift {
+		to {
+			transform: translate3d(6%, 8%, 0) scale(1.15);
+		}
+	}
+	.stars {
+		position: absolute;
+		inset: 0;
+		opacity: 0.7;
+		background-image:
+			radial-gradient(1.2px 1.2px at 12% 22%, #fff 50%, transparent 51%),
+			radial-gradient(1px 1px at 28% 12%, #fff 50%, transparent 51%),
+			radial-gradient(1.4px 1.4px at 46% 34%, #fff 50%, transparent 51%),
+			radial-gradient(1px 1px at 63% 16%, #fff 50%, transparent 51%),
+			radial-gradient(1.6px 1.6px at 79% 38%, #ffe3a1 50%, transparent 51%),
+			radial-gradient(1px 1px at 90% 10%, #fff 50%, transparent 51%),
+			radial-gradient(1.2px 1.2px at 6% 58%, #fff 50%, transparent 51%),
+			radial-gradient(1px 1px at 56% 62%, #fff 50%, transparent 51%),
+			radial-gradient(1.2px 1.2px at 95% 66%, #fff 50%, transparent 51%);
+	}
+
+	.hero-inner {
+		display: grid;
+		grid-template-columns: auto 1fr;
+		gap: clamp(1.5rem, 4vw, 3rem);
+		align-items: center;
+		max-width: 64rem;
+		margin-inline: auto;
+	}
+
+	/* ---------- halb geöffnetes Türchen ---------- */
+	.door {
+		position: relative;
+		width: clamp(8rem, 16vw, 12rem);
+		aspect-ratio: 4 / 5;
+		perspective: 900px;
+	}
+	.door-inside {
+		position: absolute;
+		inset: 0;
+		display: grid;
+		place-items: center;
+		border-radius: 1.1rem;
+		background:
+			radial-gradient(80% 70% at 30% 40%, color-mix(in srgb, var(--area) 45%, transparent), transparent 70%),
+			linear-gradient(160deg, #2a1d0a, #120d06);
+		box-shadow:
+			inset 0 0 0 1px color-mix(in srgb, var(--area) 50%, transparent),
+			inset 0 12px 30px rgb(0 0 0 / 0.6),
+			0 30px 60px -20px color-mix(in srgb, var(--area) 50%, transparent);
+	}
+	.inside-icon {
+		font-size: clamp(2.5rem, 5vw, 3.6rem);
+		margin-left: 38%;
+		filter: drop-shadow(0 0 18px color-mix(in srgb, var(--area) 80%, transparent));
+		animation: glow 3s ease-in-out infinite alternate;
+	}
+	@keyframes glow {
+		to {
+			filter: drop-shadow(0 0 30px color-mix(in srgb, var(--area) 100%, transparent));
+			transform: scale(1.05);
+		}
+	}
+	.door-cover {
+		position: absolute;
+		inset: 0;
+		border-radius: 1.1rem;
+		transform-origin: left center;
+		transform: rotateY(-68deg);
+		animation: open 1.4s var(--tv-ease-out) both;
+		background:
+			radial-gradient(1.5px 1.5px at 22% 28%, rgb(255 255 255 / 0.35) 50%, transparent 51%),
+			radial-gradient(1px 1px at 72% 22%, rgb(255 255 255 / 0.3) 50%, transparent 51%),
+			radial-gradient(130% 100% at 0% 0%, color-mix(in srgb, var(--area) 28%, transparent), transparent 55%),
+			linear-gradient(155deg, #1a2b5c, #13214a 55%, #0f1b3d);
+		box-shadow:
+			inset 0 1px 0 rgb(255 255 255 / 0.1),
+			inset 0 0 0 1px rgb(169 184 224 / 0.18),
+			18px 10px 30px -10px rgb(0 0 0 / 0.7);
+	}
+	@keyframes open {
+		from {
+			transform: rotateY(0deg);
+		}
+	}
+	[data-kind='build'] .door-cover {
+		background: linear-gradient(155deg, #1f5a49, #164336 55%, #0f3028);
+	}
+	[data-kind='nikolaus'] .door-cover {
+		background: linear-gradient(155deg, #c83a40, #a8262c 55%, #7d1a20);
+	}
+	[data-kind='finale'] .door-cover {
+		background:
+			linear-gradient(90deg, transparent calc(50% - 0.6rem), #e5484d calc(50% - 0.6rem), #e5484d calc(50% + 0.6rem), transparent calc(50% + 0.6rem)),
+			linear-gradient(0deg, transparent calc(50% - 0.6rem), #e5484d calc(50% - 0.6rem), #e5484d calc(50% + 0.6rem), transparent calc(50% + 0.6rem)),
+			linear-gradient(155deg, #ffe3a1, #f5c451 50%, #d99a1f);
+	}
+	.perf {
+		position: absolute;
+		inset: 0.5rem;
+		border-radius: 0.7rem;
+		border: 1.5px dashed rgb(244 247 255 / 0.18);
+	}
+	.cover-num {
+		position: absolute;
+		inset: 0;
+		display: grid;
+		place-items: center;
+		font-family: var(--tv-font-display);
+		font-variation-settings: 'SOFT' 100, 'opsz' 144;
+		font-weight: 800;
+		font-size: clamp(3.2rem, 7vw, 5rem);
+		color: var(--tv-snow);
+		text-shadow: 0 2px 0 rgb(0 0 0 / 0.25), 0 0 26px color-mix(in srgb, var(--area) 50%, transparent);
+	}
+	[data-kind='finale'] .cover-num {
+		color: #3a2300;
+		text-shadow: none;
+	}
+	.knob {
+		position: absolute;
+		right: 0.8rem;
+		top: 50%;
+		width: 0.5rem;
+		height: 0.5rem;
+		border-radius: 50%;
+		background: var(--tv-gold);
+		box-shadow: 0 0 8px rgb(245 196 81 / 0.8);
+	}
+	:global(html[data-tv-locked]) .door-cover {
+		animation: none;
+		transform: none;
+		filter: saturate(0.6) brightness(0.85);
+	}
+
+	.page-icon {
+		display: grid;
+		place-items: center;
+		width: clamp(5.5rem, 10vw, 7.5rem);
+		aspect-ratio: 1;
+		border-radius: 1.6rem;
+		font-size: clamp(2.6rem, 5vw, 3.6rem);
+		background: linear-gradient(155deg, #1a2b5c, #0f1b3d);
+		border: 1px solid rgb(245 196 81 / 0.35);
+		box-shadow: 0 20px 50px -20px rgb(245 196 81 / 0.5);
+	}
+
+	/* ---------- Text ---------- */
+	.eyebrow {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+		margin: 0;
+		font-size: 0.85rem;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		color: var(--tv-gold-soft);
+	}
+	.sep {
+		opacity: 0.5;
+	}
+	h1 {
+		margin: 0.5rem 0 0;
+		font-family: var(--tv-font-display);
+		font-variation-settings: 'SOFT' 100, 'opsz' 144;
+		font-weight: 800;
+		font-size: clamp(2.3rem, 5.5vw, 4.2rem);
+		line-height: 1.02;
+		letter-spacing: -0.03em;
+		color: var(--tv-snow);
+		text-wrap: balance;
+	}
+	.summary {
+		max-width: 40rem;
+		margin: 0.9rem 0 0;
+		font-size: clamp(1.05rem, 1.6vw, 1.25rem);
+		line-height: 1.55;
+		color: var(--tv-frost);
+	}
+	.chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.45rem;
+		margin: 1.25rem 0 0;
+		padding: 0;
+		list-style: none;
+	}
+	.chip {
+		padding: 0.35rem 0.75rem;
+		border-radius: 999px;
+		font-size: 0.82rem;
+		font-weight: 600;
+		color: var(--tv-frost);
+		background: rgb(255 255 255 / 0.05);
+		border: 1px solid rgb(169 184 224 / 0.18);
+	}
+	.chip.area {
+		color: var(--tv-snow);
+		border-color: color-mix(in srgb, var(--area) 60%, transparent);
+		background: color-mix(in srgb, var(--area) 16%, transparent);
+	}
+	.chip.piece {
+		font-family: var(--tv-font-mono);
+		font-size: 0.75rem;
+	}
+	.done-chip {
+		color: white;
+		background: color-mix(in srgb, var(--tv-pine) 35%, transparent);
+		border-color: var(--tv-pine);
+	}
+	.prereq {
+		margin: 0.9rem 0 0;
+		font-size: 0.88rem;
+		color: var(--tv-frost-dim);
+	}
+	.prereq a {
+		color: var(--tv-gold-soft);
+		text-underline-offset: 0.2em;
+	}
+
+	/* ---------- Sperrkarte ---------- */
+	.lock {
+		display: none;
+		max-width: 64rem;
+		margin: 2.5rem auto 0;
+	}
+	:global(html[data-tv-locked]) .lock {
+		display: block;
+	}
+	.lock-card {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 1.25rem 1.5rem;
+		padding: 1.5rem 1.75rem;
+		border-radius: 1.4rem;
+		background: rgb(11 21 48 / 0.75);
+		border: 1px solid rgb(245 196 81 / 0.45);
+		box-shadow: 0 0 0 6px rgb(245 196 81 / 0.07), 0 30px 60px -30px rgb(0 0 0 / 0.9);
+		backdrop-filter: blur(8px);
+	}
+	.lock-icon {
+		font-size: 2.4rem;
+	}
+	.lock-text {
+		flex: 1;
+		min-width: 16rem;
+	}
+	.lock-title {
+		margin: 0;
+		font-family: var(--tv-font-display);
+		font-weight: 700;
+		font-size: 1.35rem;
+		color: var(--tv-snow);
+	}
+	.lock-sub {
+		margin: 0.3rem 0 0;
+		color: var(--tv-frost);
+	}
+	.countdown {
+		font-weight: 700;
+		color: var(--tv-gold-soft);
+	}
+	.lock-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.6rem;
+	}
+	.btn-primary,
+	.btn-ghost {
+		display: inline-flex;
+		padding: 0.7rem 1.1rem;
+		border-radius: 0.8rem;
+		font-weight: 700;
+		text-decoration: none;
+	}
+	.btn-primary {
+		color: #1d1300;
+		background: linear-gradient(180deg, var(--tv-gold-soft), var(--tv-gold));
+	}
+	.btn-ghost {
+		color: var(--tv-snow);
+		border: 1px solid rgb(169 184 224 / 0.3);
+	}
+	.btn-primary[hidden] {
+		display: none;
+	}
+
+	@media (max-width: 42rem) {
+		.hero-inner {
+			grid-template-columns: 1fr;
+			gap: 1.25rem;
+		}
+		.door {
+			width: 6.5rem;
+		}
+		.page-icon {
+			width: 4.5rem;
+			font-size: 2.2rem;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.aurora,
+		.inside-icon,
+		.door-cover {
+			animation: none;
+		}
+	}
+</style>

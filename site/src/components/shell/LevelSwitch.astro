@@ -1,0 +1,131 @@
+---
+import { levels, type Level } from '../../lib/progress';
+
+interface Props {
+	/** compact = Kopfzeile, large = Missions-Abschnitt mit Beschreibung */
+	variant?: 'compact' | 'large';
+}
+const { variant = 'compact' } = Astro.props;
+const entries = Object.entries(levels) as [Level, (typeof levels)[Level]][];
+---
+
+<div class={`tv-level-switch tv-level-switch--${variant}`} role="radiogroup" aria-label="Schwierigkeitsstufe">
+	{
+		entries.map(([key, l]) => (
+			<button type="button" role="radio" aria-checked="false" data-tv-set-level={key} title={`${l.label}: ${l.hint}`}>
+				<span class="emoji" aria-hidden="true">{l.emoji}</span>
+				<span class="name">{l.label}</span>
+				{variant === 'large' && <span class="hint">{l.hint}</span>}
+			</button>
+		))
+	}
+</div>
+
+<script>
+	import { bindLevelButtons } from '../../lib/level';
+	bindLevelButtons();
+</script>
+
+<style>
+	.tv-level-switch {
+		display: inline-flex;
+		gap: 0.25rem;
+		padding: 0.25rem;
+		border-radius: 999px;
+		background: rgb(11 21 48 / 0.7);
+		border: 1px solid rgb(169 184 224 / 0.18);
+	}
+	button {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		font: inherit;
+		font-size: 0.85rem;
+		font-weight: 600;
+		color: var(--tv-frost);
+		background: transparent;
+		border: 0;
+		border-radius: 999px;
+		padding: 0.4rem 0.75rem;
+		cursor: pointer;
+		transition: background 0.2s, color 0.2s, transform 0.2s var(--tv-ease-spring);
+	}
+	button:hover {
+		color: var(--tv-snow);
+		background: rgb(255 255 255 / 0.06);
+	}
+	.emoji {
+		font-size: 1.05rem;
+		line-height: 1;
+	}
+	/* Aktiver Zustand kommt aus html[data-tv-level] (Inline-Script), damit nichts aufblitzt */
+	:global(html[data-tv-level='cookie']) button[data-tv-set-level='cookie'],
+	:global(html[data-tv-level='tree']) button[data-tv-set-level='tree'],
+	:global(html[data-tv-level='reindeer']) button[data-tv-set-level='reindeer'] {
+		color: #1d1300;
+		background: linear-gradient(180deg, var(--tv-gold-soft), var(--tv-gold));
+		box-shadow: 0 4px 14px -4px rgb(245 196 81 / 0.6);
+	}
+
+	.tv-level-switch--compact .name {
+		display: none;
+	}
+	@media (min-width: 64rem) {
+		.tv-level-switch--compact .name {
+			display: inline;
+		}
+	}
+
+	.tv-level-switch--large {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 0.6rem;
+		width: 100%;
+		padding: 0;
+		border: 0;
+		background: none;
+		border-radius: 0;
+	}
+	.tv-level-switch--large button {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.2rem;
+		padding: 0.9rem 1rem;
+		border-radius: 1rem;
+		border: 1px solid rgb(169 184 224 / 0.18);
+		background: rgb(11 21 48 / 0.55);
+		text-align: left;
+	}
+	.tv-level-switch--large button:hover {
+		transform: translateY(-2px);
+		border-color: rgb(169 184 224 / 0.4);
+	}
+	.tv-level-switch--large .emoji {
+		font-size: 1.6rem;
+	}
+	.tv-level-switch--large .name {
+		font-family: var(--tv-font-display);
+		font-size: 1.1rem;
+		font-weight: 700;
+	}
+	.tv-level-switch--large .hint {
+		font-size: 0.78rem;
+		font-weight: 500;
+		opacity: 0.85;
+	}
+	:global(html[data-tv-level='cookie']) .tv-level-switch--large button[data-tv-set-level='cookie'],
+	:global(html[data-tv-level='tree']) .tv-level-switch--large button[data-tv-set-level='tree'],
+	:global(html[data-tv-level='reindeer']) .tv-level-switch--large button[data-tv-set-level='reindeer'] {
+		border-color: var(--tv-gold);
+	}
+	@media (max-width: 34rem) {
+		.tv-level-switch--large .hint {
+			display: none;
+		}
+		.tv-level-switch--large button {
+			align-items: center;
+			text-align: center;
+			padding: 0.7rem 0.4rem;
+		}
+	}
+</style>

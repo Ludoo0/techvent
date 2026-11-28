@@ -1,4 +1,4 @@
-/* Starlight-Theme „Nordpol bei Nacht“ */
+/* Starlight-Variablen auf „Nordpol bei Nacht“ abbilden. Techvent ist immer dunkel. */
 :root {
 	--sl-font: var(--tv-font-body);
 	--sl-font-mono: var(--tv-font-mono);
@@ -15,124 +15,21 @@
 	--sl-color-gray-6: var(--tv-night-800);
 	--sl-color-black: var(--tv-night-900);
 	--sl-color-bg-nav: rgb(9 17 40 / 0.85);
-	--sl-color-bg-sidebar: var(--tv-night-950);
 	--sl-color-hairline-light: rgb(169 184 224 / 0.14);
 	--sl-color-hairline: rgb(169 184 224 / 0.1);
 	--sl-color-hairline-shade: var(--tv-night-950);
 	--sl-color-text-accent: var(--tv-gold);
+	--sl-text-body: 1.0625rem;
+	--sl-line-height: 1.75;
+
+	/* Höhe der Techvent-Kopfzeile (shell/Header.astro) */
+	--tv-header-h: 4rem;
+	color-scheme: dark;
+	scroll-padding-top: calc(var(--tv-header-h) + 1.5rem);
 }
 
-:root[data-theme='light'] {
-	--sl-color-accent-low: #f7e6bf;
-	--sl-color-accent: #a86b00;
-	--sl-color-accent-high: #5c3b00;
-	--sl-color-white: #14182b;
-	--sl-color-gray-1: #262c45;
-	--sl-color-gray-2: #3b4263;
-	--sl-color-gray-3: #5a6286;
-	--sl-color-gray-4: #8a90ad;
-	--sl-color-gray-5: #d9d3c4;
-	--sl-color-gray-6: #f1ebdd;
-	--sl-color-gray-7: #f7f2e7;
-	--sl-color-black: #fbf8f2;
-	--sl-color-bg-nav: rgb(251 248 242 / 0.88);
-	--sl-color-bg-sidebar: #f5efe2;
-	--sl-color-hairline-light: #e6dfcf;
-	--sl-color-hairline: #e9e2d2;
-	--sl-color-text-accent: #8a5800;
-}
-
-/* Nachthimmel hinter den Lektionen (nur dunkel) */
-:root:not([data-theme='light']) body {
-	background:
-		radial-gradient(60rem 30rem at 85% -10%, rgb(124 92 255 / 0.12), transparent 60%),
-		radial-gradient(50rem 26rem at 10% -5%, rgb(62 230 196 / 0.08), transparent 60%),
-		var(--tv-night-900);
-	background-attachment: fixed;
-}
-
-.header {
-	backdrop-filter: blur(12px);
-}
-
-.sl-markdown-content :is(h1, h2, h3, h4) {
-	font-family: var(--tv-font-display);
-	font-variation-settings: 'SOFT' 50, 'opsz' 48;
-	font-weight: 650;
-	letter-spacing: -0.01em;
-}
-
-.sl-markdown-content h2 {
-	margin-top: 2.5rem;
-}
-
-.sl-markdown-content :not(pre) > code {
-	background: color-mix(in srgb, var(--sl-color-accent) 14%, transparent);
-	border: 1px solid color-mix(in srgb, var(--sl-color-accent) 22%, transparent);
-	border-radius: 0.35rem;
-	padding: 0.1em 0.35em;
-	color: var(--sl-color-accent-high);
-}
-
-.sidebar-content a[aria-current='page'] {
-	background: color-mix(in srgb, var(--sl-color-accent) 18%, transparent);
-	color: var(--sl-color-accent-high);
-	font-weight: 600;
-}
-
-/* Gesperrtes Türchen: Inhalt, Inhaltsverzeichnis und Navigation ausblenden (Attribut setzt ein Inline-Script vor dem Rendern) */
-html[data-tv-locked] :is(.sl-markdown-content, .right-sidebar-panel, starlight-toc, mobile-starlight-toc, .tv-pager) {
-	display: none !important;
-}
-
-/* Stufen-Tabs groß und freundlich */
-.tv-levels starlight-tabs > .tablist-wrapper {
-	border: 0;
-	margin-bottom: 1.25rem;
-}
-.tv-levels starlight-tabs [role='tablist'] {
-	display: grid;
-	grid-template-columns: repeat(3, 1fr);
-	gap: 0.6rem;
-	border: 0;
-}
-.tv-levels starlight-tabs [role='tablist'] > li {
-	margin: 0;
-}
-.tv-levels starlight-tabs [role='tab'] {
-	justify-content: center;
-	width: 100%;
-	padding: 0.8rem 0.5rem;
-	border: 1px solid var(--sl-color-gray-5);
-	border-radius: 0.8rem;
-	background: var(--sl-color-gray-6);
-	font-weight: 600;
-	font-size: var(--sl-text-base);
-	margin: 0;
-	box-shadow: none;
-	transition: border-color 0.2s, background 0.2s, transform 0.2s var(--tv-ease-spring);
-}
-.tv-levels starlight-tabs [role='tab']:hover {
-	transform: translateY(-2px);
-	border-color: var(--sl-color-gray-4);
-}
-.tv-levels starlight-tabs [role='tab'][aria-selected='true'] {
-	border-color: var(--sl-color-accent);
-	background: color-mix(in srgb, var(--sl-color-accent) 16%, var(--sl-color-gray-6));
-	color: var(--sl-color-white);
-	box-shadow: 0 0 0 3px color-mix(in srgb, var(--sl-color-accent) 18%, transparent);
-}
-
-.site-title {
-	font-family: var(--tv-font-display);
-	font-variation-settings: 'SOFT' 100, 'opsz' 72;
-	font-weight: 750;
-	font-size: 1.3rem;
-	letter-spacing: -0.01em;
-	color: var(--sl-color-white);
-}
-.site-title img {
-	filter: drop-shadow(0 0 8px rgb(245 196 81 / 0.5));
+body {
+	background: var(--tv-night-900);
 }
 
 /* ASCII-Diagramme (```text) etwas kleiner, damit sie in die Inhaltsspalte passen */

@@ -5,7 +5,7 @@ interface Props {
 const { text } = Astro.props;
 ---
 
-<figure class="tv-portfolio not-content">
+<figure class="tv-portfolio not-content" id="portfolio">
 	<figcaption>💼 Portfolio-Satz <span>für Lebenslauf, LinkedIn oder Interview</span></figcaption>
 	<blockquote lang="en">{text}</blockquote>
 	<button type="button" data-copy={text}>Kopieren</button>
@@ -24,7 +24,7 @@ const { text } = Astro.props;
 <style>
 	.tv-portfolio {
 		position: relative;
-		margin: 2rem 0;
+		margin: 2rem 0 0;
 		padding: 1.2rem 1.4rem;
 		border-left: 4px solid var(--sl-color-accent);
 		border-radius: 0 var(--tv-radius) var(--tv-radius) 0;

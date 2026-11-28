@@ -1,0 +1,317 @@
+---
+import { areas } from '../../data/areas';
+import { days, daySlug, weekLabels, weekOf, weekdayOf } from '../../data/days';
+import { withBase } from '../../lib/url';
+
+const currentDay = Astro.locals.starlightRoute.entry.data.techvent?.day ?? 0;
+const weeks = ([1, 2, 3, 4] as const).map((w) => ({ label: weekLabels[w], days: days.filter((d) => weekOf(d.day) === w) }));
+---
+
+<dialog class="tv-cal" id="tv-calendar" aria-labelledby="tv-cal-title">
+	<div class="tv-cal-inner">
+		<header>
+			<div>
+				<p class="eyebrow">🕯️ Dein Adventskalender</p>
+				<h2 id="tv-cal-title">Alle Türchen</h2>
+				<p class="progress"><b class="done-count">0</b>/24 erledigt</p>
+			</div>
+			<button type="button" class="close" data-tv-close aria-label="Kalender schließen">✕</button>
+		</header>
+
+		<nav class="links" aria-label="Allgemein">
+			<a href={withBase('')}>🏠 Startseite</a>
+			<a href={withBase('start/')}>🧰 Tag 0 · Werkstatt</a>
+			<a href={withBase('ueber/')}>✨ Über Techvent</a>
+		</nav>
+
+		{
+			weeks.map((w) => (
+				<section class="week">
+					<h3>{w.label}</h3>
+					<ol class="grid">
+						{w.days.map((d) => (
+							<li>
+								<a
+									class="tile"
+									href={withBase(`${daySlug(d.day)}/`)}
+									data-day={d.day}
+									data-kind={d.kind}
+									aria-current={d.day === currentDay ? 'page' : undefined}
+									style={`--area: ${areas[d.area].color}`}
+								>
+									<span class="num">{d.day}</span>
+									<span class="icon" aria-hidden="true">{areas[d.area].icon}</span>
+									<span class="title">{d.title}</span>
+									<span class="date">{weekdayOf(d.day)} {d.day}.12.</span>
+									<span class="badge" aria-hidden="true" />
+								</a>
+							</li>
+						))}
+					</ol>
+				</section>
+			))
+		}
+	</div>
+</dialog>
+
+<script>
+	import { doorState, formatDoorDate } from '../../lib/dates';
+	import { load, levels, PROGRESS_EVENT } from '../../lib/progress';
+
+	const dialog = document.getElementById('tv-calendar') as HTMLDialogElement | null;
+	if (dialog) {
+		const render = () => {
+			const s = load();
+			dialog.querySelector('.done-count')!.textContent = String(Object.keys(s.done).length);
+			dialog.querySelectorAll<HTMLAnchorElement>('.tile').forEach((t) => {
+				const day = Number(t.dataset.day);
+				const state = doorState(day);
+				const done = s.done[day];
+				t.dataset.state = done ? 'done' : state;
+				t.querySelector('.badge')!.textContent = done ? (done.level ? levels[done.level].emoji : '✓') : state === 'locked' ? '🔒' : state === 'today' ? 'Heute' : '';
+				t.toggleAttribute('aria-disabled', state === 'locked');
+				t.title = state === 'locked' ? `Öffnet am ${formatDoorDate(day)}` : '';
+			});
+		};
+
+		dialog.querySelectorAll<HTMLAnchorElement>('.tile').forEach((t) =>
+			t.addEventListener('click', (e) => {
+				if (t.dataset.state === 'locked') {
+					e.preventDefault();
+					t.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'translateX(0)' }], { duration: 300 });
+				}
+			}),
+		);
+
+		document.querySelectorAll('[data-tv-open="calendar"]').forEach((b) =>
+			b.addEventListener('click', () => {
+				render();
+				dialog.showModal();
+				dialog.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
+			}),
+		);
+		dialog.querySelector('[data-tv-close]')?.addEventListener('click', () => dialog.close());
+		// Klick auf den abgedunkelten Hintergrund schließt
+		dialog.addEventListener('click', (e) => {
+			if (e.target === dialog) dialog.close();
+		});
+		window.addEventListener(PROGRESS_EVENT, render);
+	}
+</script>
+
+<style>
+	.tv-cal {
+		position: fixed;
+		inset: 0;
+		margin: auto;
+		width: min(60rem, 100% - 2rem);
+		max-height: min(90vh, 52rem);
+		padding: 0;
+		border: 1px solid rgb(169 184 224 / 0.2);
+		border-radius: 1.5rem;
+		color: var(--tv-snow);
+		background:
+			radial-gradient(40rem 18rem at 80% 0%, rgb(124 92 255 / 0.18), transparent 70%),
+			radial-gradient(30rem 16rem at 0% 0%, rgb(62 230 196 / 0.1), transparent 70%),
+			var(--tv-night-900);
+		box-shadow: 0 40px 100px -20px rgb(0 0 0 / 0.9);
+	}
+	.tv-cal::backdrop {
+		background: rgb(3 7 18 / 0.7);
+		backdrop-filter: blur(6px);
+	}
+	.tv-cal[open] {
+		animation: pop 0.35s var(--tv-ease-out);
+	}
+	@keyframes pop {
+		from {
+			opacity: 0;
+			transform: translateY(12px) scale(0.98);
+		}
+	}
+	.tv-cal-inner {
+		padding: clamp(1.25rem, 3vw, 2rem);
+	}
+	header {
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-start;
+		gap: 1rem;
+	}
+	.eyebrow {
+		margin: 0;
+		font-size: 0.8rem;
+		font-weight: 600;
+		color: var(--tv-gold-soft);
+	}
+	h2 {
+		margin: 0.2rem 0 0;
+		font-family: var(--tv-font-display);
+		font-variation-settings: 'SOFT' 100, 'opsz' 144;
+		font-size: 2rem;
+		font-weight: 800;
+	}
+	.progress {
+		margin: 0.2rem 0 0;
+		color: var(--tv-frost);
+		font-size: 0.9rem;
+	}
+	.progress b {
+		color: var(--tv-gold-soft);
+	}
+	.close {
+		font: inherit;
+		font-size: 1.1rem;
+		width: 2.4rem;
+		height: 2.4rem;
+		border-radius: 50%;
+		border: 1px solid rgb(169 184 224 / 0.25);
+		background: rgb(255 255 255 / 0.04);
+		color: var(--tv-snow);
+		cursor: pointer;
+	}
+	.close:hover {
+		background: rgb(255 255 255 / 0.1);
+	}
+	.links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		margin: 1.1rem 0 0.5rem;
+	}
+	.links a {
+		padding: 0.4rem 0.8rem;
+		border-radius: 999px;
+		font-size: 0.85rem;
+		font-weight: 600;
+		color: var(--tv-frost);
+		text-decoration: none;
+		background: rgb(255 255 255 / 0.04);
+		border: 1px solid rgb(169 184 224 / 0.16);
+	}
+	.links a:hover {
+		color: var(--tv-snow);
+		border-color: rgb(169 184 224 / 0.35);
+	}
+	.week h3 {
+		margin: 1.25rem 0 0.6rem;
+		font-size: 0.78rem;
+		font-weight: 700;
+		text-transform: uppercase;
+		letter-spacing: 0.1em;
+		color: var(--tv-frost-dim);
+	}
+	.grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+		gap: 0.6rem;
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+	@media (min-width: 56rem) {
+		/* Eine Woche pro Zeile (Woche 2 und 3 haben sieben Tage) */
+		.grid {
+			grid-template-columns: repeat(7, 1fr);
+		}
+	}
+	.tile {
+		position: relative;
+		display: grid;
+		grid-template-columns: auto 1fr;
+		grid-template-areas: 'num icon' 'title title' 'date date';
+		align-items: start;
+		gap: 0.15rem 0.5rem;
+		height: 100%;
+		min-height: 6.2rem;
+		padding: 0.7rem 0.75rem;
+		border-radius: 0.9rem;
+		text-decoration: none;
+		color: var(--tv-snow);
+		background:
+			radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--area) 20%, transparent), transparent 60%),
+			linear-gradient(155deg, #1a2b5c, #13214a 60%, #0f1b3d);
+		border: 1px solid rgb(169 184 224 / 0.14);
+		transition: transform 0.2s var(--tv-ease-spring), border-color 0.2s;
+	}
+	.tile[data-kind='build'] {
+		background: linear-gradient(155deg, #1f5a49, #164336 55%, #0f3028);
+	}
+	.tile[data-kind='nikolaus'] {
+		background: linear-gradient(155deg, #c83a40, #a8262c 55%, #7d1a20);
+	}
+	.tile[data-kind='finale'] {
+		color: #3a2300;
+		background: linear-gradient(155deg, #ffe3a1, #f5c451 50%, #d99a1f);
+	}
+	.tile:hover {
+		transform: translateY(-2px);
+		border-color: var(--area);
+	}
+	.num {
+		grid-area: num;
+		font-family: var(--tv-font-display);
+		font-variation-settings: 'SOFT' 100, 'opsz' 144;
+		font-weight: 800;
+		font-size: 1.6rem;
+		line-height: 1;
+	}
+	.icon {
+		grid-area: icon;
+		justify-self: end;
+		font-size: 0.9rem;
+	}
+	.title {
+		grid-area: title;
+		margin-top: 0.35rem;
+		font-size: 0.82rem;
+		font-weight: 600;
+		line-height: 1.25;
+	}
+	.date {
+		grid-area: date;
+		font-size: 0.72rem;
+		opacity: 0.7;
+	}
+	.badge {
+		position: absolute;
+		right: 0.55rem;
+		bottom: 0.5rem;
+		font-size: 0.7rem;
+		font-weight: 800;
+	}
+	.tile[data-state='today'] {
+		border-color: var(--tv-gold);
+		box-shadow: 0 0 0 1px var(--tv-gold), 0 0 22px -4px rgb(245 196 81 / 0.6);
+	}
+	.tile[data-state='today'] .badge {
+		padding: 0.1rem 0.45rem;
+		border-radius: 99px;
+		background: var(--tv-gold);
+		color: #1d1300;
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+	}
+	.tile[data-state='done'] .badge {
+		display: grid;
+		place-items: center;
+		width: 1.6rem;
+		height: 1.6rem;
+		border-radius: 50%;
+		background: var(--tv-pine);
+		font-size: 0.85rem;
+	}
+	.tile[data-state='locked'] {
+		filter: saturate(0.4) brightness(0.7);
+		cursor: not-allowed;
+	}
+	.tile[aria-current='page'] {
+		outline: 2px solid var(--tv-snow);
+		outline-offset: 2px;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.tv-cal[open] {
+			animation: none;
+		}
+	}
+</style>

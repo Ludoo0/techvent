@@ -1,20 +1,57 @@
 ---
 import { Tabs } from '@astrojs/starlight/components';
+import LevelSwitch from '../shell/LevelSwitch.astro';
 ---
 
 <section class="tv-levels" aria-label="Mission nach Schwierigkeitsstufe">
-	<p class="intro">Wähle deine Stufe – die Wahl wird für alle Türchen gemerkt und lässt sich jederzeit ändern.</p>
-	<Tabs syncKey="tv-level">
-		<slot />
-	</Tabs>
+	<div class="levels-head not-content">
+		<p class="for">
+			Deine Mission als
+			<span data-show="cookie">🍪 Plätzchen</span><span data-show="tree">🎄 Tannenbaum</span><span data-show="reindeer">🦌 Rentier</span>
+		</p>
+		<p class="note">Du kannst die Stufe jederzeit wechseln, oben in der Kopfzeile oder hier. Sie gilt für alle Türchen.</p>
+		<LevelSwitch variant="large" />
+	</div>
+	<div class="levels-body">
+		<Tabs syncKey="tv-level">
+			<slot />
+		</Tabs>
+	</div>
 </section>
 
 <style>
 	.tv-levels {
-		margin-top: 1.25rem;
+		margin-top: 2rem;
 	}
-	.intro {
-		font-size: var(--sl-text-sm);
-		color: var(--sl-color-gray-3);
+	.levels-head {
+		padding: 1.25rem;
+		border-radius: 1.25rem;
+		background: rgb(6 11 26 / 0.45);
+		border: 1px dashed rgb(245 196 81 / 0.3);
+	}
+	.for {
+		margin: 0;
+		font-family: var(--tv-font-display);
+		font-size: 1.35rem;
+		font-weight: 700;
+		color: var(--tv-snow);
+	}
+	.for span {
+		display: none;
+		margin-left: 0.3rem;
+		color: var(--tv-gold-soft);
+	}
+	:global(html[data-tv-level='cookie']) .for [data-show='cookie'],
+	:global(html[data-tv-level='tree']) .for [data-show='tree'],
+	:global(html[data-tv-level='reindeer']) .for [data-show='reindeer'] {
+		display: inline;
+	}
+	.note {
+		margin: 0.3rem 0 1rem;
+		font-size: 0.88rem;
+		color: var(--tv-frost-dim);
+	}
+	.levels-body {
+		margin-top: 1.75rem;
 	}
 </style>

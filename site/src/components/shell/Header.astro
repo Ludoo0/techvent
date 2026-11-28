@@ -1,0 +1,130 @@
+---
+import Search from '@astrojs/starlight/components/Search.astro';
+import logo from '../../assets/logo.svg?raw';
+import LevelSwitch from './LevelSwitch.astro';
+import { withBase } from '../../lib/url';
+
+const isLesson = Boolean(Astro.locals.starlightRoute.entry.data.techvent);
+---
+
+<div class="tv-header-inner">
+	<a class="brand" href={withBase('')} aria-label="Techvent – zum Kalender">
+		<span class="brand-logo" set:html={logo} />
+		<span class="brand-name">Techvent</span>
+	</a>
+
+	<button type="button" class="cal-btn" data-tv-open="calendar" aria-haspopup="dialog">
+		<span aria-hidden="true">🗓️</span>
+		<span class="cal-label">Kalender</span>
+	</button>
+
+	<div class="search"><Search /></div>
+
+	<div class="spacer"></div>
+
+	{
+		isLesson && (
+			<div class="level">
+				<span class="level-label">Deine Stufe</span>
+				<LevelSwitch variant="compact" />
+			</div>
+		)
+	}
+</div>
+
+<style>
+	.tv-header-inner {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		height: 100%;
+		max-width: 84rem;
+		margin-inline: auto;
+	}
+	.brand {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		text-decoration: none;
+		color: var(--tv-snow);
+		flex-shrink: 0;
+	}
+	.brand-logo :global(svg) {
+		width: 1.75rem;
+		height: 1.75rem;
+		filter: drop-shadow(0 0 10px rgb(245 196 81 / 0.55));
+	}
+	.brand-name {
+		font-family: var(--tv-font-display);
+		font-variation-settings: 'SOFT' 100, 'opsz' 72;
+		font-weight: 750;
+		font-size: 1.3rem;
+		letter-spacing: -0.01em;
+	}
+	.cal-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+		margin-left: 0.75rem;
+		padding: 0.45rem 0.85rem;
+		font: inherit;
+		font-size: 0.9rem;
+		font-weight: 600;
+		color: var(--tv-snow);
+		background: rgb(255 255 255 / 0.04);
+		border: 1px solid rgb(169 184 224 / 0.22);
+		border-radius: 999px;
+		cursor: pointer;
+		transition: background 0.2s, border-color 0.2s;
+	}
+	.cal-btn:hover {
+		background: rgb(255 255 255 / 0.08);
+		border-color: rgb(245 196 81 / 0.5);
+	}
+	.search {
+		display: flex;
+		min-width: 0;
+	}
+	.spacer {
+		flex: 1;
+	}
+	.level {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+	}
+	.level-label {
+		font-size: 0.78rem;
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+		color: var(--tv-frost-dim);
+	}
+
+	/* Starlights Suchbutton an den Look anpassen */
+	.search :global(button[data-open-modal]) {
+		border-radius: 999px;
+		border-color: rgb(169 184 224 / 0.22);
+		background: rgb(255 255 255 / 0.04);
+		color: var(--tv-frost);
+		min-width: 12rem;
+	}
+
+	@media (max-width: 64rem) {
+		.level-label {
+			display: none;
+		}
+	}
+	@media (max-width: 50rem) {
+		.cal-btn,
+		.brand-name {
+			display: none;
+		}
+		.search :global(button[data-open-modal]) {
+			min-width: 0;
+		}
+		.tv-header-inner {
+			gap: 0.5rem;
+		}
+	}
+</style>

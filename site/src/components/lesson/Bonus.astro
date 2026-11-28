@@ -5,16 +5,16 @@ interface Props {
 const { title = 'Extra-Glühwein' } = Astro.props;
 ---
 
-<aside class="tv-bonus not-content">
+<aside class="tv-bonus not-content" id="bonus">
 	<p class="title"><span aria-hidden="true">🎁</span> {title} <span class="opt">optional</span></p>
 	<div class="body"><slot /></div>
 </aside>
 
 <style>
 	.tv-bonus {
-		margin: 2rem 0;
-		padding: 1.2rem 1.4rem;
-		border-radius: var(--tv-radius);
+		margin: 2rem 0 0;
+		padding: clamp(1.2rem, 3vw, 1.75rem);
+		border-radius: 1.6rem;
 		background:
 			repeating-linear-gradient(-45deg, color-mix(in srgb, var(--tv-berry) 7%, transparent) 0 12px, transparent 12px 24px),
 			var(--sl-color-gray-6);

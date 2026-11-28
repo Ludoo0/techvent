@@ -37,12 +37,23 @@ Docker/Dokploy: `Dockerfile` im Root (Build mit Bun auf `node:24-slim`, Ausliefe
 - **Quelle der Wahrheit** für Kalender, Sidebar und Navigation: `src/data/days.ts` (Titel, Bereich, Teaser, Türchengröße, Sonderart, `calendarOrder`, `SEASON_YEAR`). Bei Änderungen `docs/TOPICS.md` synchron halten. Bereichsfarben und Icons: `src/data/areas.ts`.
 - **Startseite** `src/pages/index.astro` mit eigenem Layout `src/layouts/Landing.astro` (immer dunkel), Komponenten in `src/components/landing/` (Hero, Horizon, Calendar, Door, HowItWorks, Platform, Footer, Snow).
 - **Lektionen** `src/content/docs/tag/NN.mdx`. Das Frontmatter-Schema (`techvent: {day, area, summary, duration, platformPiece, prerequisites, options, status}`) steht in `src/content.config.ts`.
-- **Starlight-Overrides** `src/components/overrides/`: `PageTitle.astro` mit Lektions-Kopf und Sperre, `Pagination.astro` mit Türchen-Navigation.
+- **Erlebnis-Layout statt Doku-Rahmen:** Starlight liefert nur noch Inhalt, Suche, Tabs und Code-Blöcke. Rahmen und Navigation kommen aus `src/components/shell/` (registriert unter `components` in `astro.config.ts`):
+  - `PageFrame` (feste Kopfzeile, Lesefortschritt, vollbreiter `LessonHero`, Kalender-Overlay, Mobil-Leiste)
+  - `Header` (Wortmarke, Kalender-Button, Starlight-Suche, `LevelSwitch`)
+  - `TwoColumnContent` (links `SectionRail` mit Scroll-Spy, rechts Inhalt)
+  - `ContentPanel`, `Footer`, `ThemeProvider` (immer dunkel)
+  - `Empty` für `PageTitle` und `ThemeSelect`, weil der Titel als `h1#_top` im Hero steht
+  - Die Seitenleiste wird nicht gerendert, die Navigation läuft über `CalendarDrawer` (`<dialog>`).
+- **Stufe:** `LevelSwitch` (Kopfzeile kompakt, in `<Levels>` groß) setzt `html[data-tv-level]`, speichert im Starlight-syncKey `tv-level` und klickt den passenden Tab (`src/lib/level.ts`). Die Tab-Leiste in `<Levels>` ist versteckt, den Initialzustand setzt `levelJs` vor dem ersten Paint.
+- **Abschnitts-Karten:** Das Rehype-Plugin `src/lib/rehype-sections.mjs` fasst jede H2 mit Folgeinhalt zu `section.tv-section--concept|mission|other` zusammen (Erkennung über das Emoji 🧠/🛠). `Check`, `Bonus` und `Portfolio` stehen für sich. Astro 7 nutzt standardmäßig den Markdown-Prozessor Sätteri, für Rehype-Plugins ist deshalb `@astrojs/markdown-remark` installiert.
+- **Styles:** `src/styles/starlight.css` (Variablen, dunkel), `src/styles/lesson.css` (Lesebereich: Typografie, Karten, Tabellen, Asides, Steps, Tabs). Komponenten-Styles sind scoped.
+- **Anker für die Rail:** `#briefing` (Briefing), H2-IDs aus `starlightRoute.toc`, `#check-N`, `#bonus`. Neue Lektionen brauchen kein Extra-Markup.
+- `src/components/overrides/Pagination.astro`: Türchen-Navigation, das nächste Türchen zeigt „öffnet morgen/am …“, wenn es noch gesperrt ist.
 - **Kein Aufblitzen:** Zustände, die vom Datum oder Fortschritt abhängen, setzen synchrone Inline-Scripts aus `src/lib/inline.ts` (`adventDayJs`, `lockJs`, `heroJs`, `calendarJs`, `searchFilterJs`), bevor der Browser zeichnet. Die Modul-Scripts übernehmen danach. Die Logik spiegelt `dates.ts`/`progress.ts`, bei Änderungen beide anpassen.
 - **Sperre:** Ein `is:inline`-Script in `PageTitle.astro` setzt `html[data-tv-locked]` synchron vor dem Inhalt, CSS in `src/styles/starlight.css` blendet dann Inhalt, Inhaltsverzeichnis und Navigation aus. So blitzt nichts auf. Absichtlich gibt es **keinen** Spoiler- oder „Trotzdem lesen“-Knopf (Wunsch des Owners). Die Sperre ist nur ein Sichtschutz, der Text steht im HTML und im Suchindex.
 - **Fortschritt:** `src/lib/progress.ts` (localStorage `techvent:v1`, Event `techvent:progress`), Datum in `src/lib/dates.ts` (Europe/Berlin, Override `?today=`). Kein Tracking, keine externen Requests, Fonts per Fontsource.
 - **Stufen-Tabs** nutzen Starlight-`Tabs` mit `syncKey="tv-level"`. Das Label (z. B. `🍪 Plätzchen`) ist der gespeicherte Wert, `activeLevel()` liest ihn aus.
-- **Design-Tokens** in `src/styles/tokens.css`, Landing-Basis in `landing.css`. Expressive Code bricht lange Zeilen um, nur `text`-Blöcke (ASCII-Diagramme) nicht.
+- **Design-Tokens** in `src/styles/tokens.css`, Landing-Basis in `landing.css`. Es gibt keinen Hell-Modus (Expressive Code nur `night-owl`). Expressive Code bricht lange Zeilen um, nur `text`-Blöcke (ASCII-Diagramme) nicht.
 - Links in Lektionen **relativ** schreiben (`../../start/`, `../../files/…`). Für Astro-Komponenten `withBase()` aus `src/lib/url.ts` verwenden.
 
 ## Lektionen schreiben
