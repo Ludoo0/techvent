@@ -1,15 +1,15 @@
 ---
-title: "Hashes & Kryptografie"
-description: "Der Nikolaus hat eine verschlüsselte Botschaft hinterlassen …"
+title: Hashes & Kryptografie
+description: Codieren, hashen, verschlüsseln, signieren. Mit diesen vier Werkzeugen knackst du das Rätsel, das der Nikolaus in der Werkstatt hinterlassen hat.
 techvent:
   day: 6
   area: security
-  summary: "Der Nikolaus hat eine verschlüsselte Botschaft hinterlassen …"
+  summary: Der Nikolaus hat eine verschlüsselte Botschaft hinterlassen …
   duration: 30
-  platformPiece: "Gelöstes Nikolaus-Rätsel + Krypto-Notiz"
+  platformPiece: Gelöstes Nikolaus-Rätsel + Krypto-Notiz (notes/day-06.md)
   prerequisites: [1]
-  options: []
-  status: draft
+  options: [shell]
+  status: ready
 ---
 
 import Briefing from '~/components/lesson/Briefing.astro';
@@ -19,36 +19,146 @@ import Choice from '~/components/lesson/Choice.astro';
 import Check from '~/components/lesson/Check.astro';
 import Bonus from '~/components/lesson/Bonus.astro';
 import Portfolio from '~/components/lesson/Portfolio.astro';
-import { TabItem, Aside } from '@astrojs/starlight/components';
+import Term from '~/components/lesson/Term.astro';
+import { Aside, Steps, TabItem } from '@astrojs/starlight/components';
 
-<Briefing from="Nikolaus">
-Der Nikolaus hat eine verschlüsselte Botschaft hinterlassen …
+<Briefing from="Nikolaus" title="Eine Nachricht im Stiefel">
+Ho ho ho, Wichtel! Heute ist mein Tag, und ich habe dir etwas in den Stiefel gelegt. Kein Schokoladen-Nikolaus diesmal, sondern ein **Rätsel**.
+
+Krampus treibt sich in der Poststelle herum und fälscht Wunschzettel und sogar Briefe in meinem Namen. Ich habe meine Nachrichten deshalb gut geschützt. Wer sie lesen will, muss die vier Werkzeuge der Kryptografie beherrschen. Drei Codewörter sind versteckt, eins pro Schwierigkeitsstufe. Viel Erfolg!
 </Briefing>
 
-<Aside type="caution" title="In Arbeit">
-Dieses Türchen wird gerade noch gebaut. Die Wichtel hämmern schon. 🔨
+## 🧠 Konzept: Vier Werkzeuge, vier Zwecke
+
+Im Alltag wird alles „verschlüsselt“ genannt. Fachleute unterscheiden genauer, und dieser Unterschied ist sicherheitsrelevant:
+
+| Werkzeug | Zweck | Umkehrbar? | Braucht einen Schlüssel? | Beispiel |
+|---|---|---|---|---|
+| **Codieren** | Daten in ein anderes Format bringen | ✅ von jedem | ❌ | Base64, URL-Encoding |
+| **Hashen** | Fingerabdruck, Integrität prüfen | ❌ Einbahnstraße | ❌ | SHA-256 |
+| **Verschlüsseln** | Vertraulichkeit | ✅ nur mit Schlüssel | ✅ | AES, RSA |
+| **Signieren** | Echtheit und Urheberschaft beweisen | – | ✅ privat zum Signieren, öffentlich zum Prüfen | Ed25519, RSA |
+
+<Aside type="caution" title="Der häufigste Fehler">
+**Base64 ist keine Verschlüsselung.** Es macht Binärdaten nur „textsicher“, und jeder kann es sofort zurückwandeln. Wer Passwörter „Base64-verschlüsselt“ speichert, speichert sie im Klartext.
 </Aside>
 
-## 🧠 Konzept
+### Hashfunktionen: der digitale Fingerabdruck
 
-_(folgt)_
+Eine <Term tip="Eine Funktion, die beliebig lange Daten auf einen Wert fester Länge abbildet, z. B. 256 Bit bei SHA-256.">Hashfunktion</Term> macht aus beliebigen Daten einen Wert fester Länge:
 
-## 🛠️ Mission: Gelöstes Nikolaus-Rätsel + Krypto-Notiz
+```text
+"LEGO Technic set"  ──SHA-256──▶  787dac…f60b92  (64 Hex-Zeichen)
+"LEGO Technic Set"  ──SHA-256──▶  dd7c1f…3e34f5  (komplett anders!)
+```
 
+Gute kryptografische Hashes sind **deterministisch** (gleiche Eingabe, gleicher Hash), **Einbahnstraßen** (aus dem Hash kommst du nicht zurück) und **kollisionsresistent** (praktisch unmöglich, zwei Eingaben mit gleichem Hash zu finden). Schon ein geändertes Zeichen ändert den ganzen Hash: der *Lawineneffekt*. Darum veröffentlichen Downloads oft eine `SHA256SUMS`-Datei. Stimmt der Hash, ist die Datei unverändert.
 
+### Verschlüsselung: symmetrisch und asymmetrisch
+
+- **Symmetrisch** (z. B. **AES**): *ein* Schlüssel zum Ver- und Entschlüsseln. Schnell, aber beide Seiten müssen den Schlüssel irgendwie sicher austauschen. Aus einem Passwort wird der Schlüssel über eine <Term tip="Key Derivation Function: macht aus einem Passwort einen Schlüssel, absichtlich langsam, z. B. PBKDF2, scrypt, Argon2.">KDF</Term> wie PBKDF2 abgeleitet.
+- **Asymmetrisch** (z. B. RSA, elliptische Kurven): ein **Schlüsselpaar**. Den öffentlichen Schlüssel darf jeder kennen, den privaten nur du. Das löst das Austauschproblem und ist die Grundlage von HTTPS und SSH.
+
+### Signaturen: „Das war wirklich ich“
+
+Signieren dreht das asymmetrische Prinzip um: Der Nikolaus signiert mit seinem **privaten** Schlüssel, und jeder prüft mit dem **öffentlichen**. Passt die Signatur, ist sicher: Der Brief stammt vom Besitzer des privaten Schlüssels **und** wurde nicht verändert. Krampus kann ohne den privaten Schlüssel keine gültige Signatur erzeugen.
+
+### Und Passwörter?
+
+Passwörter werden **gehasht** gespeichert, nicht verschlüsselt. Aber nicht mit einem schnellen Hash wie SHA-256: Grafikkarten probieren davon Milliarden pro Sekunde. Richtig ist ein **langsamer, gesalzener** Passwort-Hash wie **Argon2**, **scrypt** oder **bcrypt**. Das <Term tip="Ein zufälliger Wert pro Passwort, der mitgehasht wird. Gleiche Passwörter ergeben dadurch unterschiedliche Hashes, vorberechnete Tabellen werden nutzlos.">Salt</Term> sorgt dafür, dass gleiche Passwörter unterschiedliche Hashes ergeben.
+
+## 🛠️ Mission: Das Rätsel im Stiefel
+
+Lade das Rätsel herunter und entpacke es in deine Werkstatt, z. B. nach `data/nikolaus/`: [**`nikolaus.zip`**](../../files/nikolaus/nikolaus.zip). Die gefundenen Codewörter schreibst du in `notes/day-06.md`.
+
+<Aside type="tip" title="OpenSSL unter Windows">
+`openssl` ist in **Git Bash** bereits enthalten (Git for Windows). Für Stufe 2 und 3 nutzt du am einfachsten Git Bash oder WSL. Für Stufe 1 gibt es PowerShell-Befehle.
+</Aside>
+
+<Choice kind="shell">
+<TabItem label="Bash">
+| Aufgabe | Befehl |
+|---|---|
+| Entpacken | `unzip nikolaus.zip -d data/` |
+| Base64 decodieren | `base64 -d brief.b64` |
+| Hash berechnen | `sha256sum datei.txt` |
+| Alle Prüfsummen prüfen | `sha256sum -c SHA256SUMS` |
+</TabItem>
+<TabItem label="PowerShell">
+| Aufgabe | Befehl |
+|---|---|
+| Entpacken | `Expand-Archive nikolaus.zip -DestinationPath data` |
+| Base64 decodieren | `[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String((Get-Content brief.b64 -Raw)))` |
+| Hash berechnen | `Get-FileHash datei.txt -Algorithm SHA256` |
+| Alle Prüfsummen prüfen | `Get-FileHash zettel-*.txt` und mit `SHA256SUMS` vergleichen |
+</TabItem>
+</Choice>
 
 <Levels>
 <Level kind="cookie">
-_(folgt)_
+
+<Steps>
+
+1. **Die Notiz im Stiefel.** `brief.b64` sieht aus wie Kauderwelsch. Decodiere die Datei mit Base64 (siehe Tabelle oben) und lies, was der Nikolaus schreibt.
+
+2. **Fingerabdrücke vergleichen.** Lass dir den SHA-256-Hash von `zettel-1.txt` ausgeben und vergleiche ihn mit der ersten Zeile in `SHA256SUMS`. Stimmen sie überein?
+
+3. **Alle auf einmal.** Mit `sha256sum -c SHA256SUMS` prüft Bash alle Zettel in einem Rutsch. Welcher Zettel meldet `FAILED`?
+
+4. **Das Codewort.** Öffne den manipulierten Zettel. Was hat Krampus verändert, und welches Codewort hat er hinterlassen? (Die anderen Zettel enthalten auch Codewörter. Nur das aus dem manipulierten zählt.)
+
+5. **Notizen.** Schreib in `notes/day-06.md`: das Codewort, welcher Zettel manipuliert war und in eigenen Worten den Unterschied zwischen **Codieren** und **Hashen**.
+
+</Steps>
+
 </Level>
 <Level kind="tree">
-_(folgt)_
+
+Der Nikolaus hat einen **Tresor** hinterlassen: `tresor.enc`, verschlüsselt mit AES-256. Das Passwort hat er leider nur als ungesalzenen SHA-256-Hash in `tresor.hash` notiert. Aber er benutzt immer Weihnachtswörter, und `wordlist.txt` liegt praktischerweise daneben.
+
+1. Löse zuerst die 🍪-Aufgabe (das erste Codewort brauchst du für die Notizen).
+2. Schreib ein Python-Skript `scripts/crack_hash.py`, das jedes Wort der Wortliste hasht (`hashlib.sha256`) und mit dem Hash vergleicht. Das nennt man einen **Wörterbuchangriff**.
+3. Entschlüssle den Tresor mit dem gefundenen Passwort:
+
+   ```bash
+   openssl enc -d -aes-256-cbc -pbkdf2 -in tresor.enc -out tresor.txt
+   ```
+
+4. Notiere in `notes/day-06.md` das zweite Codewort und beantworte: Wie lange hat dein Skript gebraucht? Was würde sich ändern, wenn der Hash **gesalzen** und mit **Argon2** berechnet wäre?
+
 </Level>
 <Level kind="reindeer">
-_(folgt)_
+
+Im Tresor steht ein Hinweis auf vier **Briefe** (`brief-1.txt` bis `brief-4.txt`). Jeder hat eine Ed25519-Signatur (`.sig`), und `nikolaus.pub` ist der öffentliche Schlüssel des Nikolaus. Krampus hat einen Brief gefälscht.
+
+- Löse die 🎄-Aufgabe, um den Tresor zu öffnen
+- Prüfe jede Signatur mit OpenSSL:
+
+  ```bash
+  openssl pkeyutl -verify -pubin -inkey nikolaus.pub -rawin -in brief-1.txt -sigfile brief-1.sig
+  ```
+
+- Setze das dritte Codewort aus den **echten** Briefen zusammen
+- Schreib `scripts/hash_password.py`, das Passwörter **richtig** speichert: mit `hashlib.scrypt` (Standardbibliothek) oder `argon2-cffi`, zufälligem Salt (`secrets.token_bytes`), und einer `verify()`-Funktion mit konstanter Vergleichszeit (`hmac.compare_digest`)
+- Miss in `notes/day-06.md`: Wie viele SHA-256-Hashes schafft dein Rechner pro Sekunde, wie viele scrypt-Hashes? Was bedeutet der Faktor für einen Angreifer mit einer geleakten Datenbank?
+
 </Level>
 </Levels>
 
 <Check day={6}>
-- _(Kriterien folgen)_
+- `notes/day-06.md` enthält das Codewort aus dem manipulierten Wunschzettel
+- 🎄/🦌: zusätzlich das Codewort aus dem Tresor, `scripts/crack_hash.py` existiert
+- 🦌: zusätzlich das Codewort aus den echten Briefen, `scripts/hash_password.py` nutzt einen langsamen Passwort-Hash
 </Check>
+
+<Aside type="note" title="Wie prüft der Türchen-Check die Codewörter?">
+Der Check kennt die Codewörter selbst nicht. Er kennt nur ihre **SHA-256-Hashes** und hasht jedes Wort in deinen Notizen. Genau das Prinzip, das du heute gelernt hast. 😉
+</Aside>
+
+<Bonus>
+- Schau dir das Zertifikat einer Website an (Schloss-Symbol im Browser). Wer hat es signiert, und wer hat *dessen* Schlüssel signiert? Das ist die **Chain of Trust**
+- Prüfe auf [haveibeenpwned.com](https://haveibeenpwned.com/Passwords), ob ein (nicht dein echtes!) Passwort schon geleakt wurde. Die Seite nutzt dafür *k-Anonymity* mit SHA-1-Präfixen
+- Erzeuge dir einen eigenen Ed25519-Schlüssel mit `ssh-keygen -t ed25519`. Den brauchst du an Tag 11 sowieso
+</Bonus>
+
+<Portfolio text="Applied core cryptography concepts hands-on: verified file integrity with SHA-256 checksums, demonstrated a dictionary attack on unsalted hashes, decrypted AES-256 data with PBKDF2 key derivation, verified Ed25519 signatures with OpenSSL and implemented salted scrypt password hashing." />

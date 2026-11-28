@@ -1,15 +1,15 @@
 ---
 title: "Mikrocontroller & GPIO"
-description: "Die Lichterkette in Halle 3 bekommt endlich ordentliche Firmware."
+description: Mikrocontroller, GPIO, Pull-ups, Entprellen und PWM. Die Lichterkette in Halle 3 bekommt endlich ordentliche Firmware, auf dem ESP32, dem Raspberry Pi oder im Simulator.
 techvent:
   day: 14
   area: embedded
-  summary: "Die Lichterkette in Halle 3 bekommt endlich ordentliche Firmware."
+  summary: Die Lichterkette in Halle 3 bekommt endlich ordentliche Firmware.
   duration: 30
-  platformPiece: "firmware/lights"
+  platformPiece: "firmware/lights/ – Lichterkette mit Mustern, Dimmen und Taster"
   prerequisites: []
   options: [hw]
-  status: draft
+  status: ready
 ---
 
 import Briefing from '~/components/lesson/Briefing.astro';
@@ -19,40 +19,300 @@ import Choice from '~/components/lesson/Choice.astro';
 import Check from '~/components/lesson/Check.astro';
 import Bonus from '~/components/lesson/Bonus.astro';
 import Portfolio from '~/components/lesson/Portfolio.astro';
-import { TabItem, Aside } from '@astrojs/starlight/components';
+import Term from '~/components/lesson/Term.astro';
+import { Aside, Steps, TabItem } from '@astrojs/starlight/components';
 
 <Briefing from="Frida">
-Die Lichterkette in Halle 3 bekommt endlich ordentliche Firmware.
+Erinnerst du dich an die Lichterkette in Halle 3, die seit 1987 blinkt, ohne dass jemand weiß, warum? Wir haben nachgesehen. Sie hängt an einem Relais, das an einem Wecker hängt, der an einem Hamsterrad hängt. Der Hamster ist in Rente gegangen.
+
+Wir brauchen eine neue Steuerung: verschiedene Leuchtmuster, sanftes Dimmen und einen Knopf, mit dem die Wichtel das Muster wechseln können. Software, die nicht auf einem Server, sondern **in einem Gerät** lebt. Willkommen in der Welt der Embedded Systems!
 </Briefing>
 
-<Aside type="caution" title="In Arbeit">
-Dieses Türchen wird gerade noch gebaut. Die Wichtel hämmern schon. 🔨
+## 🧠 Konzept: Software zum Anfassen
+
+### Mikrocontroller vs. Einplatinencomputer
+
+| | Mikrocontroller (z. B. **ESP32**) | Einplatinencomputer (z. B. **Raspberry Pi**) |
+|---|---|---|
+| Was läuft darauf? | Ein einziges Programm, direkt auf der Hardware | Ein komplettes Linux mit vielen Prozessen |
+| Startzeit | Millisekunden | 20–60 Sekunden |
+| Stromverbrauch | Milliwatt, monatelang mit Batterie | Watt, braucht Netzteil |
+| Timing | Sehr präzise und vorhersagbar | „Meistens pünktlich“, Linux plant um |
+| Typisch für | Sensoren, Steuerungen, Wearables | Gateways, kleine Server, Kameras, Displays |
+
+Beide haben **GPIO-Pins** (*General Purpose Input/Output*): Anschlüsse, die du per Software als **Ausgang** (Strom an oder aus, z. B. für eine LED) oder als **Eingang** (Spannung liegt an oder nicht, z. B. für einen Taster) nutzt.
+
+<Aside type="caution" title="3,3 Volt!">
+ESP32 und Raspberry Pi arbeiten mit **3,3 V** Logikpegel. 5 V an einem GPIO-Pin kann den Chip zerstören. Und eine LED braucht **immer einen Vorwiderstand** (z. B. 220 Ω), sonst fließt zu viel Strom.
 </Aside>
 
-## 🧠 Konzept
+### Eine LED anschließen
 
-_(folgt)_
+```text
+ GPIO-Pin ──[ 220 Ω ]──▶|── GND
+                       LED
+                    (langes Bein = Anode, +)
+```
 
-## 🛠️ Mission: firmware/lights
+Schaltest du den Pin auf `1` (3,3 V), fließt Strom, und die LED leuchtet.
+
+### Taster, Pull-ups und Prellen
+
+Ein Eingang, an dem *nichts* hängt, „floatet“: Er liest zufällig 0 oder 1, je nach Störungen. Ein <Term tip="Ein Widerstand, der den Pin auf 3,3 V (1) zieht, solange nichts anderes ihn auf GND (0) zieht. ESP32 und Raspberry Pi haben ihn eingebaut.">Pull-up-Widerstand</Term> zieht ihn sicher auf `1`. Der Taster verbindet den Pin mit GND, gedrückt liest du also `0`. Das wirkt verdreht, ist aber der Standard.
+
+Mechanische Taster **prellen**: Die Kontakte federn beim Drücken einige Millisekunden lang und erzeugen viele schnelle 0-1-Wechsel. Ohne **Entprellen** (*Debouncing*) zählt dein Programm einen Druck als fünf. Lösung: Nach einem erkannten Druck eine kurze Zeit (z. B. 200 ms) alle weiteren Wechsel ignorieren.
+
+### Dimmen mit PWM
+
+Ein digitaler Pin kennt nur an oder aus. Wie dimmt man dann? Mit <Term tip="Pulsweitenmodulation: Der Pin wird sehr schnell ein- und ausgeschaltet. Das Verhältnis von An- zu Aus-Zeit (Duty Cycle) bestimmt die mittlere Leistung.">PWM</Term>: Der Pin schaltet z. B. 1000-mal pro Sekunde an und aus. Ist er 25 % der Zeit an, wirkt die LED für unser träges Auge nur ein Viertel so hell.
+
+```text
+ 25 %  ▇▁▁▁▇▁▁▁▇▁▁▁    dunkel
+ 50 %  ▇▇▁▁▇▇▁▁▇▇▁▁    halb
+ 90 %  ▇▇▇▇▇▇▇▇▇▁▇▇    hell
+```
+
+## 🛠️ Mission: Die Lichterkette in Halle 3
+
+Wir bauen: **4 LEDs** (je mit 220-Ω-Widerstand) und **einen Taster**. Drei Muster: **Lauflicht**, **Blinken**, **Dimmen**. Der Taster schaltet weiter. Lege deinen Code in `firmware/lights/` ab.
 
 <Choice kind="hw">
-<TabItem label="ESP32">MicroPython oder Arduino. _(folgt)_</TabItem>
-<TabItem label="Raspberry Pi">Python mit gpiozero. _(folgt)_</TabItem>
-<TabItem label="Wokwi (Simulator)">Im Browser, keine Hardware nötig. _(folgt)_</TabItem>
+<TabItem label="ESP32">
+**MicroPython** auf einem ESP32-DevKit. Firmware flashen: [micropython.org/download/ESP32_GENERIC](https://micropython.org/download/ESP32_GENERIC/), am einfachsten mit [Thonny](https://thonny.org/) (*Werkzeuge → Optionen → Interpreter → MicroPython (ESP32) → Install or update MicroPython*). Code als `main.py` aufs Board speichern, dann läuft er nach jedem Neustart automatisch. Alternativ per Kommandozeile mit [`mpremote`](https://docs.micropython.org/en/latest/reference/mpremote.html): `mpremote cp main.py : && mpremote reset`.
+
+| Bauteil | ESP32-Pin |
+|---|---|
+| LED 1–4 (über 220 Ω) | GPIO 13, 12, 14, 27 |
+| Taster (andere Seite an GND) | GPIO 26 |
+| Kathoden der LEDs (kurzes Bein) | GND |
+</TabItem>
+<TabItem label="Raspberry Pi">
+**Python mit [gpiozero](https://gpiozero.readthedocs.io/)**, das bei Raspberry Pi OS schon installiert ist. Pins in **BCM-Nummerierung** (die GPIO-Nummer, nicht die physische Pin-Position). `pinout` im Terminal zeigt dir die Belegung deines Modells.
+
+| Bauteil | GPIO (BCM) |
+|---|---|
+| LED 1–4 (über 220 Ω) | GPIO 17, 27, 22, 23 |
+| Taster (andere Seite an GND) | GPIO 24 |
+| Kathoden der LEDs | GND (z. B. physischer Pin 6) |
+
+Starten mit `python3 firmware/lights/lights.py`, beenden mit `Strg+C`.
+</TabItem>
+<TabItem label="Wokwi (Simulator)">
+Keine Hardware? Kein Problem. [Wokwi](https://wokwi.com/) simuliert einen ESP32 mit MicroPython im Browser.
+
+1. Öffne [wokwi.com/projects/new/micropython-esp32](https://wokwi.com/projects/new/micropython-esp32)
+2. Füge den ESP32-Code (siehe 🍪-Stufe) in `main.py` ein
+3. Ersetze in `diagram.json` die Liste `parts` (das Board aus der Vorlage mit seinem `env`-Attribut behältst du!) und `connections` durch die Teile unten und klicke auf ▶
+
+```json
+{
+  "parts": [
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 0, "attrs": { "env": "…aus der Vorlage…" } },
+    { "type": "wokwi-led", "id": "led1", "top": -100, "left": 140, "attrs": { "color": "red" } },
+    { "type": "wokwi-led", "id": "led2", "top": -100, "left": 180, "attrs": { "color": "green" } },
+    { "type": "wokwi-led", "id": "led3", "top": -100, "left": 220, "attrs": { "color": "yellow" } },
+    { "type": "wokwi-led", "id": "led4", "top": -100, "left": 260, "attrs": { "color": "blue" } },
+    { "type": "wokwi-resistor", "id": "r1", "top": -30, "left": 130, "rotate": 90, "attrs": { "value": "220" } },
+    { "type": "wokwi-resistor", "id": "r2", "top": -30, "left": 170, "rotate": 90, "attrs": { "value": "220" } },
+    { "type": "wokwi-resistor", "id": "r3", "top": -30, "left": 210, "rotate": 90, "attrs": { "value": "220" } },
+    { "type": "wokwi-resistor", "id": "r4", "top": -30, "left": 250, "rotate": 90, "attrs": { "value": "220" } },
+    { "type": "wokwi-pushbutton", "id": "btn1", "top": 160, "left": 160, "attrs": { "color": "green" } }
+  ],
+  "connections": [
+    ["esp:TX", "$serialMonitor:RX", "", []],
+    ["esp:RX", "$serialMonitor:TX", "", []],
+    ["esp:13", "r1:2", "red", []], ["r1:1", "led1:A", "red", []], ["led1:C", "esp:GND.1", "black", []],
+    ["esp:12", "r2:2", "green", []], ["r2:1", "led2:A", "green", []], ["led2:C", "esp:GND.1", "black", []],
+    ["esp:14", "r3:2", "gold", []], ["r3:1", "led3:A", "gold", []], ["led3:C", "esp:GND.1", "black", []],
+    ["esp:27", "r4:2", "blue", []], ["r4:1", "led4:A", "blue", []], ["led4:C", "esp:GND.1", "black", []],
+    ["esp:26", "btn1:1.l", "green", []], ["btn1:2.l", "esp:GND.2", "black", []]
+  ]
+}
+```
+
+Lege `main.py` und `diagram.json` anschließend in `firmware/lights/` deiner Werkstatt ab, so kann jeder deine Schaltung nachbauen.
+</TabItem>
 </Choice>
 
 <Levels>
 <Level kind="cookie">
-_(folgt)_
+
+<Steps>
+
+1. **Schaltung aufbauen** (oder in Wokwi laden), siehe Tabelle oben. Lass als erstes eine einzige LED blinken, das „Hallo Welt“ der Embedded-Welt:
+
+   ```python
+   # ESP32 / MicroPython
+   from machine import Pin
+   import time
+
+   led = Pin(13, Pin.OUT)
+   while True:
+       led.value(not led.value())
+       time.sleep(0.5)
+   ```
+
+2. **Die ganze Lichterkette.** Hier das Programm für den **ESP32** (auch Wokwi) als `firmware/lights/main.py`:
+
+   ```python
+   # Lichterkette in Halle 3 – ESP32 / MicroPython
+   from machine import Pin, PWM
+   import time
+
+   LED_PINS = (13, 12, 14, 27)
+   leds = [PWM(Pin(p), freq=1000, duty_u16=0) for p in LED_PINS]
+   button = Pin(26, Pin.IN, Pin.PULL_UP)  # Taster gegen GND: gedrückt = 0
+
+   FULL = 65535
+   pattern = 0
+   last_press = 0
+
+
+   def on_press(pin):
+       global pattern, last_press
+       now = time.ticks_ms()
+       if time.ticks_diff(now, last_press) > 200:  # Entprellen: 200 ms
+           pattern = (pattern + 1) % 3
+           last_press = now
+
+
+   button.irq(trigger=Pin.IRQ_FALLING, handler=on_press)
+
+
+   def all_off():
+       for led in leds:
+           led.duty_u16(0)
+
+
+   def chase():
+       for led in leds:
+           all_off()
+           led.duty_u16(FULL)
+           time.sleep_ms(150)
+
+
+   def blink():
+       for level in (FULL, 0):
+           for led in leds:
+               led.duty_u16(level)
+           time.sleep_ms(300)
+
+
+   def fade():
+       for step in list(range(0, 101, 5)) + list(range(100, -1, -5)):
+           for led in leds:
+               led.duty_u16(FULL * step // 100)
+           time.sleep_ms(20)
+
+
+   PATTERNS = (chase, blink, fade)
+
+   while True:
+       PATTERNS[pattern]()
+   ```
+
+   Und für den **Raspberry Pi** als `firmware/lights/lights.py`:
+
+   ```python
+   # Lichterkette in Halle 3 – Raspberry Pi / gpiozero
+   import time
+
+   from gpiozero import Button, PWMLED
+
+   leds = [PWMLED(pin) for pin in (17, 27, 22, 23)]
+   button = Button(24, bounce_time=0.05)  # interner Pull-up; gpiozero entprellt
+
+   pattern = 0
+
+
+   def next_pattern():
+       global pattern
+       pattern = (pattern + 1) % 3
+       print("Muster:", pattern)
+
+
+   button.when_pressed = next_pattern
+
+
+   def all_off():
+       for led in leds:
+           led.value = 0
+
+
+   def chase():
+       for led in leds:
+           all_off()
+           led.value = 1
+           time.sleep(0.15)
+
+
+   def blink():
+       for level in (1, 0):
+           for led in leds:
+               led.value = level
+           time.sleep(0.3)
+
+
+   def fade():
+       for step in list(range(0, 101, 5)) + list(range(100, -1, -5)):
+           for led in leds:
+               led.value = step / 100
+           time.sleep(0.02)
+
+
+   PATTERNS = (chase, blink, fade)
+
+   try:
+       while True:
+           PATTERNS[pattern]()
+   except KeyboardInterrupt:
+       all_off()
+   ```
+
+3. **Verstehen.** Finde im Code die Stellen für *Pull-up*, *Entprellen* und *PWM*. Ändere die Blinkgeschwindigkeit und die Entprellzeit (z. B. auf 0 ms). Was passiert, wenn du den Taster drückst?
+
+4. **Eigenes Muster.** Füge ein viertes Muster hinzu, z. B. „Funkeln“ (zufällige LED kurz hell, `import random`) und vergiss nicht, `% 3` anzupassen.
+
+5. **Notieren.** Schreib in `notes/day-14.md`, welche Plattform du genutzt hast, wie du verkabelt hast und was Pull-up, Prellen und PWM bedeuten, in deinen Worten.
+
+</Steps>
+
 </Level>
 <Level kind="tree">
-_(folgt)_
+
+Die 🍪-Version hat ein Problem: Während ein Muster läuft (`time.sleep`), reagiert das Programm träge, und neue Muster erfordern Code-Kopien. Baue die Firmware sauber auf:
+
+1. **Muster als Daten:** Beschreibe jedes Muster als Liste von Helligkeits-Frames (z. B. `[(100, 0, 0, 0), (0, 100, 0, 0), …]`) plus Frame-Dauer, statt jedes als eigene Funktion
+2. **Nicht blockierend:** Eine Hauptschleife, die mit `time.ticks_ms()`/`ticks_diff` (ESP32) bzw. `time.monotonic()` (Pi) prüft, ob der nächste Frame fällig ist. **Kein `sleep` länger als 10 ms**, der Taster reagiert sofort
+3. **Langer Druck:** Kurzer Druck wechselt das Muster, langer Druck (> 1 s) schaltet die Kette aus und wieder ein
+4. **Helligkeit** global einstellbar (Gamma-Korrektur als Bonus: `duty = (wert/100) ** 2.2`, weil das Auge Helligkeit nicht linear wahrnimmt)
+5. Dokumentiere in `notes/day-14.md` den Zustandsautomaten (*An*, *Aus*, *Muster n*) als Mermaid-Diagramm
+
 </Level>
 <Level kind="reindeer">
-_(folgt)_
+
+Rudi findet einzelne LEDs von 1987. Die Werkstatt bekommt einen **adressierbaren LED-Ring** (WS2812/„NeoPixel“, 16 LEDs, eine Datenleitung):
+
+- **ESP32/Wokwi:** Modul `neopixel` (eingebaut in MicroPython), Ring an GPIO 4. In Wokwi: Bauteil `wokwi-led-ring` mit `"pixels": "16"`, Pins `DIN`, `VCC`, `GND`. **Raspberry Pi:** Bibliothek [`rpi_ws281x`](https://github.com/jgarff/rpi_ws281x) bzw. `adafruit-circuitpython-neopixel` an GPIO 18 (PWM), Achtung: Strombedarf, ab vielen LEDs externes 5-V-Netzteil
+- **Nebenläufig mit `asyncio`:** eine Task für Animationen, eine für den Taster, eine für eine Heartbeat-Ausgabe auf der Konsole. Kein blockierender Aufruf
+- Mindestens drei Animationen in RGB (Lauflicht mit Schweif, Farbwechsel in Weihnachtsfarben, „Atmen“), globale Helligkeitsgrenze (Netzteil schonen!)
+- **Watchdog:** Nutze `machine.WDT` (ESP32), damit sich die Kette nach einem Absturz selbst neu startet. Begründe den Timeout in den Notizen
+- **Code-Qualität:** Hardware-Zugriffe hinter einer kleinen Klasse `Strip` kapseln, sodass sich die Animationslogik ohne Hardware testen lässt (z. B. mit einer `FakeStrip`-Klasse unter normalem Python)
+
 </Level>
 </Levels>
 
 <Check day={14}>
-- _(Kriterien folgen)_
+- In `firmware/lights/` liegt dein Programm (`main.py` für ESP32/Wokwi oder `lights.py` für den Raspberry Pi)
+- Der Code nutzt PWM und einen entprellten Taster
+- `notes/day-14.md` erklärt Pull-up, Prellen und PWM
+- 🦌: die Animation läuft nicht blockierend (`asyncio`)
 </Check>
+
+<Bonus>
+- Miss mit `time.ticks_us()`, wie lange ein Schleifendurchlauf dauert. Wie viele Frames pro Sekunde schafft dein ESP32?
+- Lass die Lichterkette im Takt eines Lieds blinken: Ein Mikrofon-Modul liefert über den **ADC** (Analog-Digital-Wandler) die Lautstärke
+- Wirf einen Blick auf [ESPHome](https://esphome.io/): Firmware per YAML-Konfiguration statt Code, beliebt im Smart Home
+</Bonus>
+
+<Portfolio text="Developed embedded firmware for an LED light chain on ESP32 (MicroPython) and Raspberry Pi (gpiozero) with PWM dimming, debounced interrupt-driven input and a non-blocking asyncio animation engine for addressable WS2812 LEDs." />

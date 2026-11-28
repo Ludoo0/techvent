@@ -1,15 +1,15 @@
 ---
-title: "Deine erste API"
-description: "Bau-Tag: Mit FastAPI entsteht die wishlist-api."
+title: Deine erste API
+description: Bau-Tag! Mit Python und FastAPI baust du die wishlist-api, das Herzstück der Nordpol-Plattform, inklusive automatischer Dokumentation.
 techvent:
   day: 5
   area: swe
   summary: "Bau-Tag: Mit FastAPI entsteht die wishlist-api."
   duration: 50
-  platformPiece: "wishlist-api (FastAPI)"
+  platformPiece: wishlist-api (FastAPI)
   prerequisites: [4]
-  options: []
-  status: draft
+  options: [shell]
+  status: ready
 ---
 
 import Briefing from '~/components/lesson/Briefing.astro';
@@ -19,36 +19,337 @@ import Choice from '~/components/lesson/Choice.astro';
 import Check from '~/components/lesson/Check.astro';
 import Bonus from '~/components/lesson/Bonus.astro';
 import Portfolio from '~/components/lesson/Portfolio.astro';
-import { TabItem, Aside } from '@astrojs/starlight/components';
+import Term from '~/components/lesson/Term.astro';
+import { Aside, Steps, TabItem, FileTree } from '@astrojs/starlight/components';
 
 <Briefing from="Frida">
-Bau-Tag: Mit FastAPI entsteht die wishlist-api.
+Samstag, Bau-Tag! 🛷 Gestern warst du der Client und hast fremde APIs befragt. Heute drehen wir den Spieß um: **Der Nordpol bekommt seine eigene API.**
+
+Die Brieftauben-Ära ist vorbei. Ab jetzt sollen Wunschzettel-Apps, die Rentier-Planung und später sogar ein KI-Assistent über eine saubere Schnittstelle an die Wünsche kommen. Das wird das Herzstück unserer Plattform: die **wishlist-api**. Nimm dir heute etwas mehr Zeit, es lohnt sich.
 </Briefing>
 
-<Aside type="caution" title="In Arbeit">
-Dieses Türchen wird gerade noch gebaut. Die Wichtel hämmern schon. 🔨
-</Aside>
+## 🧠 Konzept: Was ein API-Server eigentlich tut
 
-## 🧠 Konzept
+Ein API-Server ist ein Programm, das dauerhaft läuft und auf HTTP-Requests wartet. Für jede Kombination aus **Methode** und **Pfad** gibt es eine Funktion, die die Antwort berechnet. Diese Zuordnung heißt <Term tip="Die Zuordnung von Methode + URL-Pfad zu der Funktion, die den Request bearbeitet.">Routing</Term>:
 
-_(folgt)_
+```text
+Request                  Route             Funktion
+GET /wishes?country=DE ─▶ GET /wishes      ─▶ list_wishes(country="DE")
+GET /wishes/42         ─▶ GET /wishes/{id} ─▶ get_wish(wish_id=42)
+POST /wishes {JSON}    ─▶ POST /wishes     ─▶ create_wish(data=…)
+```
 
-## 🛠️ Mission: wishlist-api (FastAPI)
+### Warum FastAPI?
 
+[FastAPI](https://fastapi.tiangolo.com/) ist eines der beliebtesten Python-Frameworks für APIs. Es nimmt dir drei lästige Aufgaben ab:
 
+| Aufgabe | Ohne Framework | Mit FastAPI |
+|---|---|---|
+| Routing | Pfade von Hand zerlegen | `@app.get("/wishes/{wish_id}")` |
+| Validierung | Jedes Feld selbst prüfen | Typ-Hinweise + <Term tip="Eine Python-Bibliothek, die Daten anhand von Typ-Hinweisen prüft und umwandelt.">Pydantic</Term>-Modelle |
+| Dokumentation | Separat schreiben (und vergessen) | Automatisch unter `/docs` (OpenAPI) |
+
+Der Trick sind **Typ-Hinweise**: Schreibst du `wish_id: int`, wandelt FastAPI den Pfad-Teil `"42"` in die Zahl `42` um. Kommt stattdessen `"abc"`, antwortet es automatisch mit `422 Unprocessable Entity` und einer verständlichen Fehlermeldung. Dein Code bekommt nur gültige Daten zu sehen.
+
+### Datenmodelle: der Vertrag
+
+Bevor du Endpunkte baust, legst du fest, **wie ein Wunsch aussieht**. Das ist der Vertrag zwischen deiner API und allen Clients:
+
+```text
+class WishIn(BaseModel):          # das schickt ein Kind
+    name: str
+    country: str                  # zwei Buchstaben, z. B. "DE"
+    age: int                      # 1 bis 17
+    wish: str
+    category: str
+
+class Wish(WishIn):               # das speichern und liefern wir
+    id: int
+    status: "pending" | "approved" | "delivered"
+```
+
+Warum zwei Modelle? Ein Kind darf beim Einreichen keine `id` und keinen `status` mitschicken, die vergibt der Nordpol. Eingabe- und Ausgabemodell zu trennen ist eine bewährte Praxis.
+
+### ASGI-Server
+
+FastAPI selbst kann keine Netzwerkverbindungen annehmen. Das erledigt ein Server wie **uvicorn**: Er lauscht auf Port 8000, nimmt Requests an und reicht sie an deine App weiter. Mit `--reload` startet er bei jeder Code-Änderung automatisch neu, das ist perfekt zum Entwickeln.
+
+## 🛠️ Mission: Die wishlist-api
+
+So sieht dein Projekt am Ende des Tages aus:
+
+<FileTree>
+- techvent-werkstatt/
+  - data/
+    - wishlist.csv die Wünsche von Tag 1
+  - wishlist-api/
+    - app/
+      - \_\_init\_\_.py leer, macht `app` zu einem Python-Paket
+      - main.py die API
+      - models.py die Datenmodelle
+    - requirements.txt
+    - requirements-dev.txt
+</FileTree>
+
+Zuerst richtest du eine **virtuelle Umgebung** ein, einen abgeschotteten Ordner für die Python-Pakete dieses Projekts:
+
+<Choice kind="shell">
+<TabItem label="Bash">
+```bash
+cd wishlist-api
+python3 -m venv .venv
+source .venv/bin/activate          # Git Bash unter Windows: source .venv/Scripts/activate
+```
+</TabItem>
+<TabItem label="PowerShell">
+```powershell
+cd wishlist-api
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+```
+Falls PowerShell das Skript blockiert: einmalig `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` ausführen.
+</TabItem>
+</Choice>
+
+Lege dann die beiden Abhängigkeits-Dateien an und installiere sie:
+
+```text title="wishlist-api/requirements.txt"
+fastapi>=0.115
+uvicorn[standard]>=0.30
+```
+
+```text title="wishlist-api/requirements-dev.txt"
+-r requirements.txt
+pytest>=8
+httpx>=0.27
+```
+
+```bash
+pip install -r requirements-dev.txt
+```
+
+<Aside type="note">Den Ordner `.venv/` committest du **nicht**. Er steht schon in der `.gitignore` deiner Werkstatt. Wer dein Projekt klont, baut ihn sich mit `pip install -r requirements-dev.txt` selbst.</Aside>
 
 <Levels>
 <Level kind="cookie">
-_(folgt)_
+
+<Steps>
+
+1. **Das Datenmodell.** Lege `app/__init__.py` (leer) und `app/models.py` an:
+
+   ```python title="wishlist-api/app/models.py"
+   from typing import Literal
+
+   from pydantic import BaseModel, Field
+
+   Status = Literal["pending", "approved", "delivered"]
+
+
+   class WishIn(BaseModel):
+       """What a child sends us."""
+
+       name: str = Field(min_length=1, max_length=50, examples=["Emma"])
+       country: str = Field(pattern=r"^[A-Z]{2}$", examples=["DE"])
+       age: int = Field(ge=1, le=17, examples=[8])
+       wish: str = Field(min_length=1, max_length=100, examples=["LEGO Technic set"])
+       category: str = Field(min_length=1, max_length=30, examples=["toys"])
+
+
+   class Wish(WishIn):
+       """A stored wish, with id and status."""
+
+       id: int
+       status: Status = "pending"
+   ```
+
+   `Field(...)` legt Regeln fest: `ge=1, le=17` heißt „größer gleich 1, kleiner gleich 17“, `pattern` ist ein regulärer Ausdruck für genau zwei Großbuchstaben.
+
+2. **Die API.** Jetzt das Herzstück. Lies den Code in Ruhe, jede Funktion ist ein Endpunkt:
+
+   ```python title="wishlist-api/app/main.py"
+   import csv
+   import os
+   from collections import Counter
+   from contextlib import asynccontextmanager
+   from pathlib import Path
+
+   from fastapi import FastAPI, HTTPException
+
+   from app.models import Wish, WishIn
+
+   CSV_PATH = Path(os.getenv("WISHLIST_CSV", "../data/wishlist.csv"))
+
+   # Our "database" for today: a simple dict in memory (id -> Wish)
+   wishes: dict[int, Wish] = {}
+
+
+   def load_wishes() -> None:
+       with CSV_PATH.open(encoding="utf-8", newline="") as f:
+           for row in csv.DictReader(f):
+               wish = Wish(
+                   id=int(row["id"]),
+                   name=row["name"],
+                   country=row["country"],
+                   age=int(row["age"]),
+                   wish=row["wish"],
+                   category=row["category"],
+               )
+               wishes[wish.id] = wish
+
+
+   @asynccontextmanager
+   async def lifespan(app: FastAPI):
+       load_wishes()  # runs once when the server starts
+       yield
+
+
+   app = FastAPI(title="Wishlist API", version="1.0.0", lifespan=lifespan)
+
+
+   @app.get("/health")
+   def health() -> dict:
+       return {"status": "ok"}
+
+
+   @app.get("/wishes")
+   def list_wishes(country: str | None = None, limit: int = 50) -> list[Wish]:
+       result = [w for w in wishes.values() if country is None or w.country == country.upper()]
+       return result[:limit]
+
+
+   @app.get("/wishes/{wish_id}")
+   def get_wish(wish_id: int) -> Wish:
+       if wish_id not in wishes:
+           raise HTTPException(status_code=404, detail="Wish not found")
+       return wishes[wish_id]
+
+
+   @app.post("/wishes", status_code=201)
+   def create_wish(data: WishIn) -> Wish:
+       new_id = max(wishes, default=0) + 1
+       wish = Wish(id=new_id, **data.model_dump())
+       wishes[new_id] = wish
+       return wish
+
+
+   @app.delete("/wishes/{wish_id}", status_code=204)
+   def delete_wish(wish_id: int) -> None:
+       if wishes.pop(wish_id, None) is None:
+           raise HTTPException(status_code=404, detail="Wish not found")
+
+
+   @app.get("/stats")
+   def stats() -> dict:
+       top = Counter(w.wish for w in wishes.values()).most_common(5)
+       countries = Counter(w.country for w in wishes.values())
+       return {
+           "total": len(wishes),
+           "top_wishes": [{"wish": name, "count": count} for name, count in top],
+           "countries": dict(countries.most_common()),
+       }
+   ```
+
+3. **Starten!** Im Ordner `wishlist-api/` mit aktivierter `.venv`:
+
+   ```bash
+   uvicorn app.main:app --reload
+   ```
+
+   `app.main:app` heißt: „im Modul `app/main.py` das Objekt `app`“. Öffne **http://localhost:8000/docs**. Dort ist deine API mit interaktiver Dokumentation, die FastAPI aus deinem Code erzeugt hat. Klick auf `GET /wishes` → *Try it out* → *Execute*.
+
+4. **Mit curl testen.** In einem zweiten Terminal (PowerShell 5.1: `curl.exe` statt `curl`):
+
+   ```bash
+   curl http://localhost:8000/health
+   curl "http://localhost:8000/wishes?country=DE&limit=2"
+   curl http://localhost:8000/stats
+   curl -i http://localhost:8000/wishes/9999
+   curl -X POST http://localhost:8000/wishes -H "Content-Type: application/json" -d '{"name":"Finn","country":"DE","age":9,"wish":"drone","category":"tech"}'
+   ```
+
+   Probier auch einen **ungültigen** Wunsch, zum Beispiel `"country": "Germany"` oder `"age": 40`. Was antwortet die API, und welcher Statuscode kommt zurück?
+
+5. **Sichern.** Beende den Server mit `Strg+C` und committe:
+
+   ```bash
+   git add wishlist-api
+   git commit -m "feat(api): add wishlist API with FastAPI"
+   ```
+
+</Steps>
+
 </Level>
 <Level kind="tree">
-_(folgt)_
+
+Baue die API anhand dieses Gerüsts. Die Struktur und die Modelle aus dem 🍪-Tab darfst du übernehmen, die Endpunkte schreibst du selbst.
+
+```python title="wishlist-api/app/main.py (Gerüst)"
+app = FastAPI(title="Wishlist API", version="1.0.0", lifespan=lifespan)
+
+@app.get("/health")
+def health() -> dict: ...                 # {"status": "ok"}
+
+@app.get("/wishes")
+def list_wishes(country: str | None = None, limit: int = 50) -> list[Wish]: ...
+
+@app.get("/wishes/{wish_id}")
+def get_wish(wish_id: int) -> Wish: ...   # 404 wenn unbekannt
+
+@app.post("/wishes", status_code=201)
+def create_wish(data: WishIn) -> Wish: ...
+
+@app.delete("/wishes/{wish_id}", status_code=204)
+def delete_wish(wish_id: int) -> None: ...
+
+@app.get("/stats")
+def stats() -> dict: ...                  # total, top_wishes (Top 5), countries
+```
+
+**Anforderungen:**
+- Beim Start werden die Wünsche aus `../data/wishlist.csv` geladen. Den Pfad kann man per Umgebungsvariable `WISHLIST_CSV` überschreiben
+- Der Filter `country` ignoriert Groß- und Kleinschreibung (`?country=de` funktioniert)
+- Unbekannte IDs liefern `404` mit `{"detail": "Wish not found"}`
+- Ein neuer Wunsch bekommt die nächste freie ID und den Status `pending`
+- `/stats` liefert dieselbe Top-5-Liste wie deine Shell-Pipeline von Tag 1. Gleiche das Ergebnis ab!
+
+**Hinweise:**
+- `lifespan` (siehe [FastAPI-Doku](https://fastapi.tiangolo.com/advanced/events/)) ist der richtige Ort, um beim Start Daten zu laden
+- `collections.Counter(...).most_common(5)` erspart dir das Zählen
+- `raise HTTPException(status_code=404, detail=...)` erzeugt Fehlerantworten
+
+Teste alle Endpunkte über **http://localhost:8000/docs** und mit `curl`, dann committe im Conventional-Commits-Format.
+
 </Level>
 <Level kind="reindeer">
-_(folgt)_
+
+Rudi will eine API, die auch dann noch Spaß macht, wenn 2 Milliarden Kinder gleichzeitig Wünsche schicken. Baue die wishlist-api mit allen Endpunkten aus dem 🎄-Tab und zusätzlich:
+
+- **Pagination:** `limit` (1–100, Default 50) und `offset` (≥ 0) mit Validierung über `Query(...)`. Ungültige Werte führen zu `422`. Die Antwort setzt den Header `X-Total-Count`
+- **Einheitliches Fehlermodell:** Alle Fehler (404, 422, 500) haben dieselbe JSON-Struktur, z. B. `{"error": {"code": "wish_not_found", "message": "…"}}`. Nutze dafür [Exception-Handler](https://fastapi.tiangolo.com/tutorial/handling-errors/) und dokumentiere die Fehlerantworten per `responses=` in OpenAPI
+- **OpenAPI-Qualität:** Tags, Summaries und Beispiele, sodass `/docs` ohne weitere Erklärung verständlich ist. Exportiere das Schema nach `wishlist-api/openapi.json`
+- **Konfiguration:** Alle Einstellungen (CSV-Pfad, Default-Limit) über Umgebungsvariablen, gesammelt in einer Settings-Klasse
+- **Robustheit:** Lade zur Probe `wishlist-messy.csv`. Ungültige Zeilen werden beim Start übersprungen und mit Grund geloggt statt die App abstürzen zu lassen
+
+**Für die Notizen (`notes/day-05.md`):** Warum ist `POST /wishes` nicht idempotent, `DELETE /wishes/{id}` aber schon? Wie würdest du doppelte Einreichungen desselben Wunsches verhindern (Stichwort *Idempotency-Key*)?
+
 </Level>
 </Levels>
 
+<Aside type="caution" title="Noch flüchtig">
+Starte den Server neu, und alle neuen Wünsche sind weg, denn das Dict lebt nur im Arbeitsspeicher. Das ist Absicht: Am Montag (Türchen 7) bekommt die API eine richtige Datenbank, ohne dass sich an den Endpunkten etwas ändert.
+</Aside>
+
 <Check day={5}>
-- _(Kriterien folgen)_
+- `wishlist-api/app/main.py` nutzt FastAPI und hat die Endpunkte `/health`, `/wishes` und `/stats`
+- `wishlist-api/requirements.txt` listet die Abhängigkeiten
+- 🎄/🦌: die Endpunkte für einzelne Wünsche (`/wishes/{wish_id}`) inklusive `POST` und `DELETE` existieren
+- 🦌: `limit`/`offset` werden mit `Query(...)` validiert, und `wishlist-api/openapi.json` existiert
 </Check>
+
+<Bonus>
+- Schau dir unter **http://localhost:8000/redoc** die alternative Dokumentation an und lade unter `/openapi.json` das Rohschema herunter
+- Lass dir aus dem OpenAPI-Schema einen Client generieren, z. B. mit [openapi-generator](https://openapi-generator.tech/)
+- Was passiert, wenn zwei Requests gleichzeitig `POST /wishes` aufrufen? Kann es doppelte IDs geben? (Spoiler: Mit einer Datenbank löst sich das Problem elegant.)
+</Bonus>
+
+<Portfolio text="Designed and implemented a RESTful wishlist API in Python with FastAPI and Pydantic, including request validation, typed data models, proper HTTP status codes and auto-generated OpenAPI documentation." />

@@ -40,6 +40,12 @@ export default defineConfig({
 			},
 			expressiveCode: {
 				themes: ['night-owl', 'min-light'],
+				// Lange Codezeilen umbrechen statt horizontal scrollen; ASCII-Diagramme (text) behalten ihre Form.
+				defaultProps: {
+					wrap: true,
+					preserveIndent: true,
+					overridesByLang: { 'text,txt,plaintext': { wrap: false } },
+				},
 				styleOverrides: {
 					borderRadius: '0.75rem',
 					codeFontFamily: "'JetBrains Mono Variable', ui-monospace, monospace",

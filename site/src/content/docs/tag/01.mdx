@@ -55,9 +55,13 @@ sort  -n  -r  zahlen.txt
 Jedes Programm hat drei Datenkanäle: <Term tip="Standard Input: hier liest ein Programm seine Eingabe, normalerweise von der Tastatur.">stdin</Term> (Eingabe), <Term tip="Standard Output: hierhin schreibt ein Programm sein Ergebnis, normalerweise auf den Bildschirm.">stdout</Term> (Ausgabe) und **stderr** (Fehlermeldungen). Die Pipe `|` verbindet die Ausgabe des einen Programms mit der Eingabe des nächsten:
 
 ```text
- wishlist.csv ──▶ [ cut ] ──▶ [ sort ] ──▶ [ uniq -c ] ──▶ [ sort -nr ] ──▶ [ head ] ──▶ 🖥️
-                Spalte 5     alphabetisch   zählen        nach Anzahl      Top 5
-                ausschneiden
+wishlist.csv
+  └─▶ cut -d, -f5   Spalte 5 (der Wunsch) ausschneiden
+  └─▶ sort          alphabetisch sortieren
+  └─▶ uniq -c       gleiche Zeilen zählen
+  └─▶ sort -nr      nach Anzahl sortieren, größte zuerst
+  └─▶ head -5       nur die Top 5
+  └─▶ 🖥️ Bildschirm
 ```
 
 Das ist die **Unix-Philosophie**: *Jedes Programm tut genau eine Sache gut, und Programme lassen sich kombinieren.* Statt eines riesigen „Wunschzettel-Auswerte-Programms“ steckst du fünf kleine Werkzeuge wie Lego zusammen.

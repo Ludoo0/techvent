@@ -1,54 +1,292 @@
 ---
-title: "Testing & TDD"
-description: "Erst der Test, dann der Code: pytest für die Werkstatt."
+title: Testing & TDD
+description: Testpyramide, pytest, Fixtures und Test-Driven Development. Die wishlist-api bekommt ein Sicherheitsnetz, das jeden Fehler meldet, bevor Rudi ihn bemerkt.
 techvent:
   day: 8
   area: swe
   summary: "Erst der Test, dann der Code: pytest für die Werkstatt."
   duration: 30
-  platformPiece: "pytest-Suite für die wishlist-api"
+  platformPiece: pytest-Suite für die wishlist-api
   prerequisites: [7]
-  options: []
-  status: draft
+  status: ready
 ---
 
 import Briefing from '~/components/lesson/Briefing.astro';
 import Levels from '~/components/lesson/Levels.astro';
 import Level from '~/components/lesson/Level.astro';
-import Choice from '~/components/lesson/Choice.astro';
 import Check from '~/components/lesson/Check.astro';
 import Bonus from '~/components/lesson/Bonus.astro';
 import Portfolio from '~/components/lesson/Portfolio.astro';
-import { TabItem, Aside } from '@astrojs/starlight/components';
+import Term from '~/components/lesson/Term.astro';
+import { Aside, Steps } from '@astrojs/starlight/components';
 
 <Briefing from="Rudi">
-Erst der Test, dann der Code: pytest für die Werkstatt.
+Ich hab gestern Abend um 23 Uhr die Statistik aufgerufen. **500 Internal Server Error.** Ein Wichtel hatte „nur schnell“ eine Kleinigkeit an der Datenbank geändert und es nicht ausprobiert. Ich bin dann ohne Zahlen losgeflogen. Wisst ihr, wie das ist, ohne Zahlen zu fliegen?
+
+Ich will, dass so etwas **nie wieder** bei mir ankommt. Wenn jemand etwas kaputt macht, soll das ein Computer merken, bevor ich es merke. Jedes Mal. Automatisch.
 </Briefing>
 
-<Aside type="caution" title="In Arbeit">
-Dieses Türchen wird gerade noch gebaut. Die Wichtel hämmern schon. 🔨
-</Aside>
+## 🧠 Konzept: Automatisierte Tests
 
-## 🧠 Konzept
+Bisher hast du deine API getestet, indem du `curl`-Befehle getippt und die Antworten angeschaut hast. Das funktioniert, ist aber langsam, langweilig und wird spätestens beim zwanzigsten Endpunkt vergessen. Ein **automatisierter Test** ist ein kleines Programm, das deinen Code aufruft und prüft, ob das Richtige herauskommt. Hundert solcher Tests laufen in einer Sekunde, bei jeder Änderung, für immer.
 
-_(folgt)_
+### Die Testpyramide
 
-## 🛠️ Mission: pytest-Suite für die wishlist-api
+Nicht alle Tests sind gleich. Je höher in der Pyramide, desto realistischer, aber auch langsamer und anfälliger:
 
+```text
+                 ╱╲
+                ╱E2E╲          wenige: ganze Plattform im Browser,
+               ╱──────╲        langsam, aber echte Nutzersicht
+              ╱Integra-╲       einige: API + echte Datenbank
+             ╱   tion   ╲      zusammen (das machen wir heute)
+            ╱────────────╲
+           ╱     Unit     ╲    viele: einzelne Funktionen isoliert,
+          ╱────────────────╲   Millisekunden schnell
+```
 
+Die Faustregel: viele schnelle Unit-Tests als Fundament, darüber weniger Integrations- und nur wenige End-to-End-Tests.
+
+### Anatomie eines Tests: Arrange, Act, Assert
+
+```python
+def test_get_missing_wish_returns_404(client):
+    # Arrange: die Ausgangslage (hier liefert sie die Fixture "client")
+    # Act:     die eine Aktion, die getestet wird
+    response = client.get("/wishes/999")
+    # Assert:  das erwartete Ergebnis
+    assert response.status_code == 404
+```
+
+**pytest** findet automatisch alle Dateien `test_*.py` und darin alle Funktionen `test_*`. Ein simples `assert` genügt. Schlägt es fehl, zeigt dir pytest genau, welcher Wert erwartet war und welcher kam.
+
+### Fixtures: frische Zutaten für jeden Test
+
+Tests dürfen sich nicht gegenseitig beeinflussen. Löscht ein Test Wunsch 1, darf der nächste davon nichts merken. Eine <Term tip="Eine Funktion, die pytest vor einem Test ausführt, um eine Ausgangslage bereitzustellen, und danach wieder aufräumt.">Fixture</Term> baut für jeden Test eine frische Umgebung auf. Unsere wichtigste Fixture erzeugt pro Test eine **eigene, temporäre Datenbank** mit drei Beispiel-Wünschen. Deine echte `wishlist.db` bleibt unberührt.
+
+Hier zahlt sich die **Dependency Injection** von gestern aus: Weil sich die Endpunkte ihre Verbindung über `Depends(get_db)` holen, können wir im Test einfach eine andere Verbindung unterschieben (`app.dependency_overrides`).
+
+### Test-Driven Development (TDD)
+
+TDD dreht die Reihenfolge um: **erst der Test, dann der Code.**
+
+```text
+  RED  ─────────────▶  GREEN  ────────────▶  REFACTOR
+  Test schreiben,      minimaler Code,       aufräumen,
+  er schlägt fehl      Test wird grün        Tests bleiben grün
+   ▲                                              │
+   └──────────────── nächster Test ◀──────────────┘
+```
+
+Der rote Schritt ist wichtig: Ein Test, den du nie hast fehlschlagen sehen, beweist nichts. Vielleicht prüft er gar nicht, was du denkst.
+
+## 🛠️ Mission: Ein Sicherheitsnetz für die wishlist-api
+
+`pytest` und `httpx` hast du an Tag 5 schon über `requirements-dev.txt` installiert. Die Tests kommen in einen eigenen Ordner:
+
+```text
+wishlist-api/
+├── app/
+└── tests/
+    ├── conftest.py    Fixtures, die alle Tests nutzen
+    └── test_api.py    die Tests
+```
 
 <Levels>
 <Level kind="cookie">
-_(folgt)_
+
+<Steps>
+
+1. **Die Fixtures.** `conftest.py` ist eine besondere Datei: pytest lädt sie automatisch, und alle Fixtures darin stehen jedem Test zur Verfügung.
+
+   ```python title="wishlist-api/tests/conftest.py"
+   import pytest
+   from fastapi.testclient import TestClient
+
+   from app import db
+   from app.main import app, get_db
+   from app.models import WishIn
+
+   SAMPLE = [
+       WishIn(name="Emma", country="DE", age=8, wish="sled", category="outdoor"),
+       WishIn(name="Kenji", country="JP", age=11, wish="telescope", category="science"),
+       WishIn(name="Lea", country="DE", age=6, wish="sled", category="outdoor"),
+   ]
+
+
+   @pytest.fixture
+   def db_path(tmp_path):
+       """A fresh SQLite file per test, filled with three sample wishes."""
+       path = str(tmp_path / "test.db")
+       conn = db.connect(path)
+       for wish in SAMPLE:
+           db.create_wish(conn, wish)
+       conn.close()
+       return path
+
+
+   @pytest.fixture
+   def client(db_path):
+       def override_get_db():
+           conn = db.connect(db_path)
+           try:
+               yield conn
+           finally:
+               conn.close()
+
+       app.dependency_overrides[get_db] = override_get_db
+       with TestClient(app) as c:
+           yield c
+       app.dependency_overrides.clear()
+   ```
+
+   `tmp_path` ist eine eingebaute Fixture von pytest: ein leerer Ordner, der nur für diesen einen Test existiert. Der `TestClient` schickt Requests direkt an deine App, ganz ohne laufenden Server.
+
+2. **Die Tests.** Jede Funktion prüft genau ein Verhalten:
+
+   ```python title="wishlist-api/tests/test_api.py"
+   import pytest
+
+   NEW_WISH = {"name": "Finn", "country": "DE", "age": 9, "wish": "drone", "category": "tech"}
+
+
+   def test_health(client):
+       response = client.get("/health")
+       assert response.status_code == 200
+       assert response.json() == {"status": "ok"}
+
+
+   def test_list_wishes(client):
+       response = client.get("/wishes")
+       assert response.status_code == 200
+       assert len(response.json()) == 3
+
+
+   def test_filter_by_country(client):
+       wishes = client.get("/wishes", params={"country": "de"}).json()
+       assert {w["name"] for w in wishes} == {"Emma", "Lea"}
+
+
+   def test_get_missing_wish_returns_404(client):
+       response = client.get("/wishes/999")
+       assert response.status_code == 404
+       assert response.json()["detail"] == "Wish not found"
+
+
+   def test_create_wish(client):
+       response = client.post("/wishes", json=NEW_WISH)
+       assert response.status_code == 201
+       created = response.json()
+       assert created["id"] == 4
+       assert created["status"] == "pending"
+       assert client.get(f"/wishes/{created['id']}").json()["wish"] == "drone"
+
+
+   @pytest.mark.parametrize(
+       "field, value",
+       [("country", "Germany"), ("age", 0), ("age", 42), ("name", "")],
+   )
+   def test_create_wish_rejects_invalid_data(client, field, value):
+       response = client.post("/wishes", json={**NEW_WISH, field: value})
+       assert response.status_code == 422
+
+
+   def test_delete_wish(client):
+       assert client.delete("/wishes/1").status_code == 204
+       assert client.get("/wishes/1").status_code == 404
+       assert client.delete("/wishes/1").status_code == 404
+
+
+   def test_stats(client):
+       stats = client.get("/stats").json()
+       assert stats["total"] == 3
+       assert stats["top_wishes"][0] == {"wish": "sled", "count": 2}
+       assert stats["countries"] == {"DE": 2, "JP": 1}
+   ```
+
+   `@pytest.mark.parametrize` macht aus einer Testfunktion vier Tests, einen pro ungültigem Wert.
+
+3. **Laufen lassen.** Im Ordner `wishlist-api/` mit aktivierter `.venv`:
+
+   ```bash
+   python -m pytest -v
+   ```
+
+   Du solltest `11 passed` sehen.
+
+   <Aside type="note" title="Warum nicht einfach `pytest`?">
+   `python -m pytest` nimmt den aktuellen Ordner in den Suchpfad für Imports auf, das nackte `pytest` nicht. Ohne diesen Eintrag findet der Test `from app import db` nicht. An Tag 10 schauen wir uns das genauer an.
+   </Aside>
+
+   <Aside type="note">Eine `DeprecationWarning` zu `httpx` in der Zusammenfassung kannst du ignorieren. Sie betrifft den Testclient, nicht deinen Code.</Aside>
+
+4. **Absichtlich kaputt machen.** Jetzt kommt der wichtigste Schritt. Ändere in `app/db.py` in der Funktion `stats` das `LIMIT 5` in `LIMIT 0` und führe `python -m pytest` erneut aus. Welcher Test schlägt fehl, und was zeigt dir pytest an? Mach die Änderung danach wieder rückgängig.
+
+5. **Sichern.** Committe deine Tests:
+
+   ```bash
+   git add wishlist-api/tests
+   git commit -m "test(api): add pytest suite for wishlist API"
+   ```
+
+</Steps>
+
 </Level>
 <Level kind="tree">
-_(folgt)_
+
+Schreib die Testsuite selbst. Leg `tests/conftest.py` mit zwei Fixtures und `tests/test_api.py` an.
+
+**Fixtures:**
+- `db_path(tmp_path)`: erzeugt eine **frische SQLite-Datei** im temporären Ordner, legt über `db.create_wish` drei Beispiel-Wünsche an (zwei aus `DE`, einer aus `JP`, zwei davon gleich) und gibt den Pfad zurück
+- `client(db_path)`: ersetzt per `app.dependency_overrides[get_db]` die Datenbankverbindung durch eine zum Testpfad, liefert einen `TestClient` und räumt danach die Overrides wieder auf
+
+**Mindestens diese Fälle müssen abgedeckt sein:**
+
+| Endpunkt | Fall | Erwartung |
+|---|---|---|
+| `GET /health` | – | `200`, `{"status": "ok"}` |
+| `GET /wishes` | ohne Filter / mit `country=de` | 3 bzw. 2 Wünsche |
+| `GET /wishes/{id}` | unbekannte ID | `404` mit `detail` |
+| `POST /wishes` | gültig | `201`, neue ID, Status `pending`, danach abrufbar |
+| `POST /wishes` | 4 ungültige Varianten | jeweils `422` (**ein** Test mit `@pytest.mark.parametrize`) |
+| `DELETE /wishes/{id}` | zweimal löschen | `204`, dann `404` |
+| `GET /stats` | – | richtige Summe, Top-Wunsch, Länder |
+
+**Hinweise:**
+- `with TestClient(app) as c: yield c` ist eine Fixture mit Aufräumphase: Alles nach dem `yield` läuft nach dem Test
+- `client.get(url, params={...})` und `client.post(url, json={...})` funktionieren wie bei `requests`
+- Prüfe den Statuscode **und** den Inhalt der Antwort, nicht nur eines von beiden
+
+Wenn alles grün ist: Bau absichtlich einen Fehler in `app/db.py` ein und beobachte, welcher Test anschlägt. Notiere in `notes/day-08.md`, welchen Fehler du eingebaut hast und wie pytest ihn gemeldet hat.
+
 </Level>
 <Level kind="reindeer">
-_(folgt)_
+
+Rudi vertraut nur Zahlen. Schreib die Testsuite aus dem 🎄-Tab und zusätzlich:
+
+- **Coverage ≥ 90 %:** Installiere `pytest-cov` (in `requirements-dev.txt`) und lass die Suite mit `python -m pytest --cov=app --cov-report=term-missing --cov-fail-under=90` laufen. Auch `app/seed.py` braucht einen Test, z. B. dass ein zweiter Import 0 neue Wünsche anlegt (Tipp: `monkeypatch.setenv("WISHLIST_DB", …)`)
+- **pytest-Konfiguration** in `wishlist-api/pyproject.toml` (`[tool.pytest.ini_options]`, `[tool.coverage.run]`), sodass ein nacktes `pytest` alles richtig ausführt
+- **TDD für ein neues Feature:** Rudi will Wünsche freigeben können. Entwickle `PATCH /wishes/{id}/status` mit Body `{"status": "approved"}` streng nach Red-Green-Refactor:
+  1. 🔴 Schreib zuerst drei Tests (Erfolg mit `200`, unbekannter Status mit `422`, unbekannte ID mit `404`) und committe sie **rot** (`test: …`)
+  2. 🟢 Implementiere minimal: ein Modell `StatusUpdate`, eine Funktion `db.update_status`, den Endpunkt. Commit `feat: …`
+  3. 🔵 Räume auf, falls nötig, und committe `refactor: …`
+
+  Achtung, Falle: Einer deiner drei Tests ist vermutlich schon **vor** der Implementierung grün. Welcher, und warum? Was sagt dir das über diesen Test?
+- **Notizen (`notes/day-08.md`):** Warum ist 100 % Coverage kein Beweis für fehlerfreien Code? Nenne ein konkretes Beispiel aus deiner Suite.
+
 </Level>
 </Levels>
 
 <Check day={8}>
-- _(Kriterien folgen)_
+- `wishlist-api/tests/` enthält Tests (`test_*.py`)
+- 🎄/🦌: `pytest` läuft grün, und mindestens ein Test nutzt `@pytest.mark.parametrize`
+- 🦌: Tests für `PATCH /wishes/{id}/status` existieren, und die Coverage liegt bei mindestens 90 %
 </Check>
+
+<Bonus>
+- Lass `pytest --lf` laufen: Es führt nur die beim letzten Mal fehlgeschlagenen Tests aus. Mit `-x` bricht pytest beim ersten Fehler ab
+- **Property-Based Testing:** Lass [Hypothesis](https://hypothesis.readthedocs.io/) hunderte zufällige Wünsche erzeugen und prüfe, dass die API nie mit `500` antwortet
+- **Mutation Testing:** Tools wie [mutmut](https://github.com/boxed/mutmut) bauen automatisch Fehler in deinen Code ein und prüfen, ob deine Tests sie finden. So testest du deine Tests
+</Bonus>
+
+<Portfolio text="Built an automated pytest suite for a FastAPI service with isolated temporary databases via fixtures and dependency overrides, parametrised validation tests, over 90 % code coverage, and new endpoints developed test-first using red-green-refactor." />

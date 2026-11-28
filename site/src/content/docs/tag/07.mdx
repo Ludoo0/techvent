@@ -1,54 +1,377 @@
 ---
-title: "Datenbanken & SQL"
-description: "Wünsche dauerhaft speichern – mit SQLite und sauberem Schema."
+title: Datenbanken & SQL
+description: Tabellen, Schlüssel, SELECT, JOIN und GROUP BY. Die wishlist-api speichert ihre Wünsche ab heute dauerhaft in SQLite.
 techvent:
   day: 7
   area: swe
-  summary: "Wünsche dauerhaft speichern – mit SQLite und sauberem Schema."
+  summary: Wünsche dauerhaft speichern – mit SQLite und sauberem Schema.
   duration: 30
-  platformPiece: "SQLite-Persistenz für die wishlist-api"
+  platformPiece: SQLite-Persistenz für die wishlist-api
   prerequisites: [5]
-  options: []
-  status: draft
+  status: ready
 ---
 
 import Briefing from '~/components/lesson/Briefing.astro';
 import Levels from '~/components/lesson/Levels.astro';
 import Level from '~/components/lesson/Level.astro';
-import Choice from '~/components/lesson/Choice.astro';
 import Check from '~/components/lesson/Check.astro';
 import Bonus from '~/components/lesson/Bonus.astro';
 import Portfolio from '~/components/lesson/Portfolio.astro';
-import { TabItem, Aside } from '@astrojs/starlight/components';
+import Term from '~/components/lesson/Term.astro';
+import { Aside, Steps } from '@astrojs/starlight/components';
 
 <Briefing from="Frida">
-Wünsche dauerhaft speichern – mit SQLite und sauberem Schema.
+Montagmorgen, und ich habe schlechte Nachrichten: Am Wochenende ist der Strom in Halle 2 ausgefallen. Die wishlist-api lief, die Kinder haben fleißig Wünsche eingereicht, und dann: zack, Neustart. **Alle neuen Wünsche weg.** Das Dict im Arbeitsspeicher hat sie mit ins Grab genommen.
+
+Ein Kind aus Oslo hat sich dreimal ein Pony gewünscht und ist jetzt sehr enttäuscht. Wir brauchen einen Ort, an dem Wünsche einen Neustart überleben. Wir brauchen eine **Datenbank**.
 </Briefing>
 
-<Aside type="caution" title="In Arbeit">
-Dieses Türchen wird gerade noch gebaut. Die Wichtel hämmern schon. 🔨
+## 🧠 Konzept: Relationale Datenbanken
+
+Eine **relationale Datenbank** speichert Daten in **Tabellen**: Jede Zeile ist ein Datensatz, jede Spalte ein Attribut mit festem Typ. Mit **SQL** (*Structured Query Language*) beschreibst du, *welche* Daten du willst, und die Datenbank findet selbst heraus, *wie* sie sie am schnellsten liefert.
+
+Wir nutzen **SQLite**: eine vollwertige SQL-Datenbank in einer einzigen Datei, ohne Server. Sie steckt in jedem Smartphone, jedem Browser und in Python ist sie direkt eingebaut (`import sqlite3`).
+
+### Schlüssel und Beziehungen
+
+Ein Kind kann sich mehrere Dinge wünschen. Würden wir Name, Land und Alter bei jedem Wunsch wiederholen, müssten wir bei einer Adressänderung viele Zeilen anpassen und könnten Fehler einbauen. Darum teilen wir die Daten auf zwei Tabellen auf. Das nennt man <Term tip="Daten so auf Tabellen verteilen, dass jede Information nur einmal gespeichert ist.">Normalisierung</Term>:
+
+```text
+ children                      wishes
+ ┌────┬──────┬─────────┐       ┌────┬──────────┬────────────┐
+ │ id │ name │ country │       │ id │ child_id │ wish       │
+ ├────┼──────┼─────────┤       ├────┼──────────┼────────────┤
+ │  1 │ Yuki │ DE      │ ◀──── │  1 │        1 │ kitten     │
+ │  2 │ Ben  │ DE      │ ◀─┬── │  2 │        2 │ headphones │
+ └────┴──────┴─────────┘   └── │  3 │        2 │ drone      │
+                               └────┴──────────┴────────────┘
+```
+
+- Der **Primärschlüssel** (`id`) identifiziert jede Zeile eindeutig
+- Der **Fremdschlüssel** (`child_id`) verweist auf eine Zeile in einer anderen Tabelle. Die Datenbank kann garantieren, dass er nie ins Leere zeigt
+
+### Die vier wichtigsten SQL-Bausteine
+
+```sql
+-- Lesen und filtern
+SELECT name, age FROM children WHERE country = 'DE' ORDER BY age DESC LIMIT 5;
+
+-- Tabellen verknüpfen: jeder Wunsch mit dem Kind, das ihn hat
+SELECT c.name, w.wish
+FROM wishes AS w
+JOIN children AS c ON c.id = w.child_id;
+
+-- Gruppieren und zählen: die Top-Wünsche (kennst du von Tag 1!)
+SELECT wish, COUNT(*) AS count FROM wishes GROUP BY wish ORDER BY count DESC;
+
+-- Schreiben
+INSERT INTO children (name, country, age) VALUES ('Finn', 'DE', 9);
+UPDATE wishes SET status = 'approved' WHERE id = 3;
+DELETE FROM wishes WHERE id = 3;
+```
+
+Erinnerst du dich an `cut | sort | uniq -c | sort -nr` von Tag 1? `GROUP BY` mit `COUNT(*)` ist genau dasselbe, nur in einer Sprache für Daten.
+
+### Transaktionen
+
+Ein neuer Wunsch braucht zwei `INSERT`s: das Kind und den Wunsch. Was, wenn der Strom genau dazwischen ausfällt? Eine <Term tip="Eine Gruppe von Änderungen, die ganz oder gar nicht ausgeführt wird (Atomarität).">Transaktion</Term> bündelt mehrere Änderungen zu einer Einheit: **alles oder nichts**. In Python reicht dafür `with conn:`. Läuft der Block durch, wird gespeichert (*commit*), bei einem Fehler wird alles zurückgerollt (*rollback*).
+
+<Aside type="danger" title="Nie SQL mit f-Strings bauen">
+`f"SELECT * FROM children WHERE country = '{country}'"` sieht harmlos aus. Schickt Krampus aber als Land `XX' OR '1'='1`, liefert die Abfrage **alle** Kinder. Das ist **SQL-Injection**, eine der häufigsten Sicherheitslücken überhaupt. Verwende immer **Platzhalter** (`?`) und übergib die Werte separat: `conn.execute("… WHERE country = ?", (country,))`. Die Datenbank behandelt sie dann garantiert als Daten, nie als Code.
 </Aside>
 
-## 🧠 Konzept
+## 🛠️ Mission: Die wishlist-api bekommt ein Gedächtnis
 
-_(folgt)_
+Die Endpunkte von Samstag bleiben **genau gleich**, nur dahinter wechselt der Speicher. So sieht deine API danach aus:
 
-## 🛠️ Mission: SQLite-Persistenz für die wishlist-api
+```text
+wishlist-api/app/
+├── main.py     Endpunkte (holen sich eine DB-Verbindung)
+├── models.py   unverändert
+├── db.py       NEU: Schema und alle SQL-Abfragen
+└── seed.py     NEU: importiert die CSV in die Datenbank
+```
 
-
+<Aside type="caution" title="Zuerst die .gitignore">
+Die Datenbank-Datei gehört nicht ins Repo. Sie enthält Daten, keinen Code, und ändert sich ständig. Ergänze in der `.gitignore` deiner Werkstatt die Zeile `*.db`.
+</Aside>
 
 <Levels>
 <Level kind="cookie">
-_(folgt)_
+
+<Steps>
+
+1. **Schema und Abfragen.** Lege `app/db.py` an. Alles SQL der App lebt in dieser einen Datei:
+
+   ```python title="wishlist-api/app/db.py"
+   import os
+   import sqlite3
+
+   from app.models import Wish, WishIn
+
+   SCHEMA = """
+   CREATE TABLE IF NOT EXISTS children (
+       id      INTEGER PRIMARY KEY,
+       name    TEXT    NOT NULL,
+       country TEXT    NOT NULL CHECK (length(country) = 2),
+       age     INTEGER NOT NULL CHECK (age BETWEEN 1 AND 17)
+   );
+
+   CREATE TABLE IF NOT EXISTS wishes (
+       id       INTEGER PRIMARY KEY,
+       child_id INTEGER NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+       wish     TEXT    NOT NULL,
+       category TEXT    NOT NULL,
+       status   TEXT    NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending', 'approved', 'delivered'))
+   );
+   """
+
+   # Every wish together with the child who made it
+   SELECT_WISH = """
+   SELECT w.id, c.name, c.country, c.age, w.wish, w.category, w.status
+   FROM wishes AS w
+   JOIN children AS c ON c.id = w.child_id
+   """
+
+
+   def connect(path: str | None = None) -> sqlite3.Connection:
+       conn = sqlite3.connect(path or os.getenv("WISHLIST_DB", "wishlist.db"), check_same_thread=False)
+       conn.row_factory = sqlite3.Row  # rows behave like dicts
+       conn.execute("PRAGMA foreign_keys = ON")
+       conn.executescript(SCHEMA)
+       return conn
+
+
+   def list_wishes(conn: sqlite3.Connection, country: str | None = None, limit: int = 50) -> list[Wish]:
+       sql = SELECT_WISH
+       params: list = []
+       if country:
+           sql += " WHERE c.country = ?"
+           params.append(country.upper())
+       sql += " ORDER BY w.id LIMIT ?"
+       params.append(limit)
+       return [Wish(**row) for row in conn.execute(sql, params)]
+
+
+   def get_wish(conn: sqlite3.Connection, wish_id: int) -> Wish | None:
+       row = conn.execute(SELECT_WISH + " WHERE w.id = ?", (wish_id,)).fetchone()
+       return Wish(**row) if row else None
+
+
+   def create_wish(conn: sqlite3.Connection, data: WishIn) -> Wish:
+       with conn:  # one transaction: both rows or none
+           child = conn.execute(
+               "INSERT INTO children (name, country, age) VALUES (?, ?, ?)",
+               (data.name, data.country, data.age),
+           )
+           wish = conn.execute(
+               "INSERT INTO wishes (child_id, wish, category) VALUES (?, ?, ?)",
+               (child.lastrowid, data.wish, data.category),
+           )
+       return get_wish(conn, wish.lastrowid)
+
+
+   def delete_wish(conn: sqlite3.Connection, wish_id: int) -> bool:
+       with conn:
+           cur = conn.execute("DELETE FROM wishes WHERE id = ?", (wish_id,))
+       return cur.rowcount > 0
+
+
+   def stats(conn: sqlite3.Connection) -> dict:
+       total = conn.execute("SELECT COUNT(*) FROM wishes").fetchone()[0]
+       top = conn.execute(
+           "SELECT wish, COUNT(*) AS count FROM wishes GROUP BY wish ORDER BY count DESC, wish LIMIT 5"
+       ).fetchall()
+       countries = conn.execute(
+           """SELECT c.country, COUNT(*) AS count
+              FROM wishes AS w JOIN children AS c ON c.id = w.child_id
+              GROUP BY c.country ORDER BY count DESC"""
+       ).fetchall()
+       return {
+           "total": total,
+           "top_wishes": [dict(row) for row in top],
+           "countries": {row["country"]: row["count"] for row in countries},
+       }
+   ```
+
+   Achte auf die `?`-Platzhalter: Nirgends wird ein Wert direkt in den SQL-Text geschrieben.
+
+2. **Die CSV importieren.** `app/seed.py` überträgt die Wünsche von Tag 1 in die Datenbank:
+
+   ```python title="wishlist-api/app/seed.py"
+   import csv
+   import os
+   import sys
+
+   from app import db
+
+
+   def seed(csv_path: str) -> int:
+       conn = db.connect()
+       count = 0
+       with conn, open(csv_path, encoding="utf-8", newline="") as f:
+           for row in csv.DictReader(f):
+               conn.execute(
+                   "INSERT OR IGNORE INTO children (id, name, country, age) VALUES (?, ?, ?, ?)",
+                   (row["id"], row["name"], row["country"], row["age"]),
+               )
+               cur = conn.execute(
+                   "INSERT OR IGNORE INTO wishes (id, child_id, wish, category) VALUES (?, ?, ?, ?)",
+                   (row["id"], row["id"], row["wish"], row["category"]),
+               )
+               count += cur.rowcount
+       conn.close()
+       return count
+
+
+   if __name__ == "__main__":
+       path = sys.argv[1] if len(sys.argv) > 1 else "../data/wishlist.csv"
+       print(f"Imported {seed(path)} new wishes into {os.getenv('WISHLIST_DB', 'wishlist.db')}")
+   ```
+
+   Im Ordner `wishlist-api/` (mit aktivierter `.venv`):
+
+   ```bash
+   python -m app.seed ../data/wishlist.csv
+   # Imported 500 new wishes into wishlist.db
+   ```
+
+   Führ den Befehl gleich noch einmal aus. Dank `INSERT OR IGNORE` werden keine Duplikate angelegt: `Imported 0 new wishes`.
+
+3. **Die API umstellen.** Ersetze `app/main.py` komplett. Statt des Dicts bekommt jeder Endpunkt über `Depends` eine Datenbankverbindung:
+
+   ```python title="wishlist-api/app/main.py"
+   import sqlite3
+   from collections.abc import Iterator
+   from typing import Annotated
+
+   from fastapi import Depends, FastAPI, HTTPException
+
+   from app import db
+   from app.models import Wish, WishIn
+
+   app = FastAPI(title="Wishlist API", version="1.0.0")
+
+
+   def get_db() -> Iterator[sqlite3.Connection]:
+       conn = db.connect()
+       try:
+           yield conn
+       finally:
+           conn.close()
+
+
+   DB = Annotated[sqlite3.Connection, Depends(get_db)]
+
+
+   @app.get("/health")
+   def health() -> dict:
+       return {"status": "ok"}
+
+
+   @app.get("/wishes")
+   def list_wishes(conn: DB, country: str | None = None, limit: int = 50) -> list[Wish]:
+       return db.list_wishes(conn, country, limit)
+
+
+   @app.get("/wishes/{wish_id}")
+   def get_wish(wish_id: int, conn: DB) -> Wish:
+       wish = db.get_wish(conn, wish_id)
+       if wish is None:
+           raise HTTPException(status_code=404, detail="Wish not found")
+       return wish
+
+
+   @app.post("/wishes", status_code=201)
+   def create_wish(data: WishIn, conn: DB) -> Wish:
+       return db.create_wish(conn, data)
+
+
+   @app.delete("/wishes/{wish_id}", status_code=204)
+   def delete_wish(wish_id: int, conn: DB) -> None:
+       if not db.delete_wish(conn, wish_id):
+           raise HTTPException(status_code=404, detail="Wish not found")
+
+
+   @app.get("/stats")
+   def stats(conn: DB) -> dict:
+       return db.stats(conn)
+   ```
+
+   Das Prinzip heißt <Term tip="Eine Funktion bekommt ihre Abhängigkeiten (hier die DB-Verbindung) von außen gereicht, statt sie selbst zu erzeugen. Dadurch lassen sie sich im Test austauschen.">Dependency Injection</Term> und wird morgen beim Testen Gold wert sein.
+
+4. **Der Stromausfall-Test.** Starte die API (`uvicorn app.main:app --reload`), lege per `POST /wishes` einen neuen Wunsch an, beende den Server mit `Strg+C` und starte ihn neu. Ruf den Wunsch mit `GET /wishes/501` ab: **Er ist noch da.** 🎉
+
+5. **Selbst SQL schreiben.** Python bringt eine SQLite-Shell mit, du musst nichts installieren:
+
+   ```bash
+   python -m sqlite3 wishlist.db
+   ```
+
+   Probiere diese Abfragen aus und beende die Shell mit `.quit`:
+
+   ```sql
+   SELECT c.country, COUNT(*) AS wishes
+   FROM wishes w JOIN children c ON c.id = w.child_id
+   GROUP BY c.country ORDER BY wishes DESC LIMIT 3;
+
+   SELECT category, ROUND(AVG(c.age), 1) AS avg_age
+   FROM wishes w JOIN children c ON c.id = w.child_id
+   GROUP BY category ORDER BY avg_age;
+   ```
+
+   Welche Kategorie wünschen sich die jüngsten Kinder? Notiere deine Abfragen und Ergebnisse in `notes/day-07.md`, dann committe (`feat(api): persist wishes in SQLite`).
+
+</Steps>
+
 </Level>
 <Level kind="tree">
-_(folgt)_
+
+Stelle die wishlist-api auf SQLite um. Die Endpunkte und ihre Antworten bleiben exakt gleich.
+
+**Anforderungen:**
+- `app/db.py` enthält das Schema mit zwei Tabellen, `children` und `wishes`, verbunden über einen Fremdschlüssel. Dazu Constraints: `NOT NULL`, `CHECK` für Alter und Status, `DEFAULT 'pending'`
+- Jede Abfrage verwendet **Platzhalter**, kein einziger f-String mit Werten im SQL
+- `create_wish` legt Kind und Wunsch in **einer Transaktion** an
+- `app/seed.py` importiert die CSV per `python -m app.seed ../data/wishlist.csv` und ist **idempotent** (zweimal ausführen erzeugt keine Duplikate)
+- Der Pfad zur Datenbank kommt aus der Umgebungsvariable `WISHLIST_DB` (Default `wishlist.db`)
+- `main.py` bekommt die Verbindung per `Depends(get_db)` und schließt sie nach jedem Request
+- `*.db` steht in der `.gitignore`
+
+**Hinweise:**
+- `conn.row_factory = sqlite3.Row` lässt dich Spalten per Namen ansprechen, und `Wish(**row)` baut daraus direkt dein Modell
+- FastAPI führt synchrone Endpunkte in einem Thread-Pool aus. Öffne die Verbindung mit `check_same_thread=False`
+- SQLite prüft Fremdschlüssel erst nach `PRAGMA foreign_keys = ON`
+- `/stats` lässt sich komplett mit `GROUP BY` und `COUNT(*)` lösen
+
+Mach den **Stromausfall-Test** (Wunsch anlegen, Server neu starten, Wunsch abrufen) und schreib in `notes/day-07.md` drei eigene SQL-Abfragen mit `JOIN` und `GROUP BY` inklusive Ergebnis.
+
 </Level>
 <Level kind="reindeer">
-_(folgt)_
+
+Rudi denkt schon ans nächste Jahr: neue Felder, mehr Daten, mehr Angriffe. Baue die SQLite-Anbindung aus dem 🎄-Tab und zusätzlich:
+
+- **Migrationen:** Das Schema wird nicht mit `CREATE TABLE IF NOT EXISTS` „irgendwie“ angelegt, sondern über nummerierte Migrationen (`migrations/001_initial.sql`, `002_….sql`). Die aktuelle Version speichert die Datenbank selbst in `PRAGMA user_version`. Beim Start werden fehlende Migrationen in einer Transaktion nachgezogen. Schreib als Beweis eine zweite Migration, die die Spalte `nice_score` ergänzt und aus der CSV befüllt
+- **Indizes:** Lege passende Indizes an (z. B. auf `children(country)` und `wishes(child_id)`) und belege mit `EXPLAIN QUERY PLAN`, dass aus `SCAN children` ein `SEARCH children USING INDEX …` wird
+- **SQL-Injection-Demo:** Schreib in `notes/day-07.md` eine absichtlich verwundbare Abfrage mit f-String, zeig mit dem Payload `XX' OR '1'='1`, dass sie alle Zeilen liefert, und dann, dass die parametrisierte Version 0 Zeilen findet
+- **Transaktionen nachweisen:** Provoziere einen Fehler zwischen den beiden `INSERT`s (z. B. über einen ungültigen `CHECK`-Wert beim Wunsch) und zeig, dass auch das Kind **nicht** gespeichert wurde
+- **Nebenläufigkeit:** Aktiviere `PRAGMA journal_mode = WAL` und erkläre in den Notizen, was sich für gleichzeitige Lese- und Schreibzugriffe ändert und wo SQLite an seine Grenzen kommt (Wann würdest du zu PostgreSQL wechseln?)
+
 </Level>
 </Levels>
 
 <Check day={7}>
-- _(Kriterien folgen)_
+- `wishlist-api/app/db.py` legt die Tabellen mit `CREATE TABLE` an und verknüpft sie per `JOIN`
+- `wishlist-api/app/seed.py` existiert
+- 🎄/🦌: die `.gitignore` schließt `*.db`-Dateien aus, und `notes/day-07.md` enthält eigene Abfragen mit `GROUP BY`
+- 🦌: es gibt einen Index (`CREATE INDEX`), und die Schema-Version wird über `user_version` verwaltet
 </Check>
+
+<Bonus>
+- Öffne `wishlist.db` mit dem grafischen [DB Browser for SQLite](https://sqlitebrowser.org/) und schau dir die Tabellen an
+- Spiel [SQL Murder Mystery](https://mystery.knightlab.com/), einen Krimi, den du nur mit SQL-Abfragen lösen kannst
+- Wie würde `/stats` mit einer **Window Function** aussehen, die zusätzlich den Platz jedes Wunsches pro Land ausgibt? Tipp: `RANK() OVER (PARTITION BY …)`
+</Bonus>
+
+<Portfolio text="Migrated an in-memory REST API to a normalised SQLite schema with foreign keys, constraints, transactions and parameterised queries, including an idempotent CSV import, versioned schema migrations and index-backed query optimisation." />

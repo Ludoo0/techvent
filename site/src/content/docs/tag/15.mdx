@@ -1,15 +1,15 @@
 ---
 title: "Sensoren & MQTT"
-description: "Das Werkstatt-Thermometer funkt seine Messwerte."
+description: Sensoren auslesen und Messwerte mit MQTT verschicken. Das Werkstatt-Thermometer funkt seine Daten an einen Broker, auf dem ESP32, dem Raspberry Pi oder im Simulator.
 techvent:
   day: 15
   area: embedded
-  summary: "Das Werkstatt-Thermometer funkt seine Messwerte."
+  summary: Das Werkstatt-Thermometer funkt seine Messwerte.
   duration: 30
-  platformPiece: "firmware/thermometer + MQTT-Broker"
-  prerequisites: [14, 9]
+  platformPiece: "firmware/thermometer/ + MQTT-Broker (mqtt-Service in compose.yml)"
+  prerequisites: [9, 14]
   options: [hw]
-  status: draft
+  status: ready
 ---
 
 import Briefing from '~/components/lesson/Briefing.astro';
@@ -19,40 +19,312 @@ import Choice from '~/components/lesson/Choice.astro';
 import Check from '~/components/lesson/Check.astro';
 import Bonus from '~/components/lesson/Bonus.astro';
 import Portfolio from '~/components/lesson/Portfolio.astro';
-import { TabItem, Aside } from '@astrojs/starlight/components';
+import Term from '~/components/lesson/Term.astro';
+import { Aside, Steps, TabItem } from '@astrojs/starlight/components';
 
 <Briefing from="Frida">
-Das Werkstatt-Thermometer funkt seine Messwerte.
+Katastrophe in Halle 3! Gestern ist die Heizung durchgedreht, und 4 000 Schokoladen-Weihnachtsmänner sind geschmolzen. Bemerkt hat es erst Wichtel Bodo, als er in eine braune Pfütze getreten ist.
+
+Wir brauchen ein **Thermometer**, das selbstständig meldet, wie warm es in den Hallen ist, und zwar so, dass später jeder interessierte Dienst mithören kann: ein Dashboard, ein Alarm, vielleicht sogar die KI. Die Lichterkette von gestern hast du ja schon zum Laufen gebracht. Jetzt soll die Hardware auch **reden**.
 </Briefing>
 
-<Aside type="caution" title="In Arbeit">
-Dieses Türchen wird gerade noch gebaut. Die Wichtel hämmern schon. 🔨
-</Aside>
+## 🧠 Konzept: Sensoren und MQTT
 
-## 🧠 Konzept
+### Sensoren auslesen
 
-_(folgt)_
+Sensoren übersetzen die physische Welt in Zahlen. Wie sie mit dem Mikrocontroller sprechen, ist sehr unterschiedlich:
 
-## 🛠️ Mission: firmware/thermometer + MQTT-Broker
+| Sensor | Misst | Schnittstelle | Besonderheit |
+|---|---|---|---|
+| **DHT22** | Temperatur + Luftfeuchte | eigenes 1-Draht-Protokoll | billig, höchstens alle 2 s eine Messung |
+| **DS18B20** | Temperatur | **1-Wire** (Dallas) | wasserdicht erhältlich, mehrere am selben Draht |
+| **BME280** | Temperatur, Feuchte, Luftdruck | **I²C** | präzise, viele Sensoren am selben Bus |
+
+Die Bibliotheken nehmen dir das Protokoll ab, du rufst nur noch `measure()` auf. Wichtig: Sensoren **lügen manchmal** (Messfehler, Wackelkontakt). Gute Firmware prüft die Werte und fängt Fehler ab.
+
+### Warum nicht einfach HTTP?
+
+Du könntest jeden Messwert per `POST` an die Wishlist-API schicken (siehe [Türchen 4](../04/)). Aber: Dann muss das Thermometer wissen, *wer* die Daten haben will. Kommt morgen ein Dashboard dazu, musst du die Firmware ändern. Und HTTP ist für ein winziges Gerät mit wackligem WLAN ziemlich schwer.
+
+### MQTT: Publish/Subscribe
+
+**MQTT** ist das Standardprotokoll im Internet der Dinge. Statt direkt miteinander zu reden, schicken alle Teilnehmer ihre Nachrichten an einen zentralen **Broker**:
+
+```text
+ Thermometer ──publish──▶ ┌────────┐ ──▶ Dashboard   (subscribe)
+ Halle 3                  │ Broker │ ──▶ Alarm-Wichtel (subscribe)
+ Thermometer ──publish──▶ │  :1883 │ ──▶ KI, Logger …
+ Halle 1                  └────────┘
+```
+
+- Ein **Publisher** schickt eine Nachricht an ein **Topic**, z. B. `northpole/workshop/hall-3/temperature`. Er weiß nicht, wer zuhört.
+- Ein **Subscriber** abonniert Topics, auch mit Platzhaltern: `+` steht für genau eine Ebene (`northpole/workshop/+/temperature`), `#` für alles darunter (`northpole/workshop/#`).
+- Der **Broker** (bei uns [Mosquitto](https://mosquitto.org/)) verteilt die Nachrichten.
+
+Das entkoppelt Sender und Empfänger. Neue Dienste hören einfach mit, ohne dass jemand die Firmware anfasst. MQTT ist dabei winzig: Ein Nachrichtenkopf hat nur 2 Bytes.
+
+Drei Begriffe, die du heute (spätestens in der 🦌-Stufe) brauchst:
+
+| Begriff | Bedeutung |
+|---|---|
+| **QoS** 0 / 1 / 2 | *at most once* (abschicken und hoffen) / *at least once* (mit Bestätigung, evtl. doppelt) / *exactly once* (aufwendigster Handshake) |
+| **Retained Message** | Der Broker merkt sich die letzte Nachricht eines Topics und schickt sie jedem neuen Subscriber sofort |
+| **Last Will (LWT)** | Eine Nachricht, die der Broker in deinem Namen verschickt, wenn deine Verbindung unerwartet abreißt, z. B. `offline` |
+
+### Unser Nachrichtenformat
+
+Alle Thermometer senden JSON nach demselben Schema. So kann jeder Empfänger sich darauf verlassen:
+
+```json
+{ "hall": "hall-3", "celsius": -2.5, "humidity": 61, "ts": "2026-12-15T08:00:00Z" }
+```
+
+`ts` ist ein Zeitstempel in UTC im ISO-8601-Format. Kann der Sensor keine Luftfeuchte messen, ist `humidity` gleich `null`.
+
+## 🛠️ Mission: Das Werkstatt-Thermometer
+
+**Schritt 1 für alle: der Broker.** Ergänze deine `compose.yml` um den MQTT-Broker und lege die Konfiguration unter `infra/mosquitto/mosquitto.conf` ab:
+
+```yaml
+services:
+  # … api von Türchen 9 …
+  mqtt:
+    image: eclipse-mosquitto:2
+    ports: ["1883:1883"]
+    volumes:
+      - ./infra/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mqtt-data:/mosquitto/data
+
+volumes:
+  mqtt-data:
+```
+
+```text
+# infra/mosquitto/mosquitto.conf – nur für das lokale Werkstattnetz!
+listener 1883
+allow_anonymous true
+persistence true
+persistence_location /mosquitto/data/
+log_dest stdout
+```
+
+Starte ihn mit `docker compose up -d mqtt` und lausche in einem zweiten Terminal auf alles, was in der Werkstatt passiert:
+
+```bash
+docker compose exec mqtt mosquitto_sub -t 'northpole/workshop/#' -v
+```
+
+Teste den Broker mit einer Hand-Nachricht aus einem dritten Terminal:
+
+```bash
+docker compose exec mqtt mosquitto_pub -t northpole/workshop/hall-3/temperature -m '{"hall":"hall-3","celsius":21.0}'
+```
 
 <Choice kind="hw">
-<TabItem label="ESP32">MicroPython oder Arduino. _(folgt)_</TabItem>
-<TabItem label="Raspberry Pi">Python mit gpiozero. _(folgt)_</TabItem>
-<TabItem label="Wokwi (Simulator)">Im Browser, keine Hardware nötig. _(folgt)_</TabItem>
+<TabItem label="ESP32">
+**DHT22** an GPIO 15: Pin *VCC* an 3V3, *Data* an GPIO 15, *GND* an GND (bei nackten Sensoren ohne Platine zusätzlich 10 kΩ zwischen Data und 3V3).
+
+Als Broker trägst du die **IP-Adresse deines Rechners** im Heimnetz ein, auf dem der `mqtt`-Container läuft (`ipconfig` bzw. `ip addr`). Die Firewall deines Rechners muss Port 1883 aus dem Heimnetz erlauben.
+
+Fehlt auf deinem Board das Modul `umqtt.simple`, installierst du es mit `mpremote mip install umqtt.simple`.
+</TabItem>
+<TabItem label="Raspberry Pi">
+**DS18B20** (1-Wire): *VDD* an 3,3 V, *DQ* an GPIO 4, *GND* an GND, dazu ein **4,7-kΩ-Widerstand** zwischen DQ und 3,3 V. 1-Wire aktivieren mit `sudo raspi-config` → *Interface Options* → *1-Wire*, danach neu starten. Der Sensor erscheint unter `/sys/bus/w1/devices/28-…`.
+
+Raspberry Pi OS erlaubt `pip install` nur in einer virtuellen Umgebung:
+
+```bash
+python3 -m venv ~/thermo-venv
+~/thermo-venv/bin/pip install paho-mqtt
+```
+
+Läuft der Broker auf deinem PC statt auf dem Pi, setzt du `MQTT_HOST` auf dessen IP-Adresse.
+</TabItem>
+<TabItem label="Wokwi (Simulator)">
+Neues Projekt: [wokwi.com/projects/new/micropython-esp32](https://wokwi.com/projects/new/micropython-esp32). Ergänze in `diagram.json` einen DHT22 (Board-Zeile aus der Vorlage behalten):
+
+```json
+"parts": [
+  { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 0, "attrs": { "env": "…aus der Vorlage…" } },
+  { "type": "wokwi-dht22", "id": "dht1", "top": -90, "left": 160, "attrs": { "temperature": "-2.5", "humidity": "61" } }
+],
+"connections": [
+  ["esp:TX", "$serialMonitor:RX", "", []],
+  ["esp:RX", "$serialMonitor:TX", "", []],
+  ["dht1:VCC", "esp:3V3", "red", []],
+  ["dht1:SDA", "esp:15", "green", []],
+  ["dht1:GND", "esp:GND.1", "black", []]
+]
+```
+
+Im Simulator klickst du auf den Sensor und stellst Temperatur und Feuchte per Schieberegler ein.
+
+<Aside type="caution" title="Öffentlicher Broker">
+Wokwi läuft im Browser und erreicht deinen lokalen Broker nicht. Darum nutzt der Simulator den **öffentlichen** Test-Broker `test.mosquitto.org`. **Alles dort ist für jeden auf der Welt lesbar.** Schicke nur Testdaten und setze vor das Topic einen zufälligen Präfix, z. B. `techvent-x7k2/northpole/workshop/hall-3/temperature`, damit du nicht die Nachrichten anderer siehst. Mitlesen kannst du mit:
+
+```bash
+docker run --rm eclipse-mosquitto:2 mosquitto_sub -h test.mosquitto.org -t 'techvent-x7k2/#' -v
+```
+</Aside>
+</TabItem>
 </Choice>
 
 <Levels>
 <Level kind="cookie">
-_(folgt)_
+
+<Steps>
+
+1. **Broker starten** und `mosquitto_sub` laufen lassen (siehe oben). Schick eine Testnachricht mit `mosquitto_pub` und sieh zu, wie sie ankommt.
+
+2. **Firmware für ESP32 / Wokwi** als `firmware/thermometer/main.py`. Für echte Hardware passt du `WIFI_SSID`, `WIFI_PASSWORD` und `BROKER` an, in Wokwi ergänzt du den Präfix im `TOPIC`:
+
+   ```python
+   # Werkstatt-Thermometer – ESP32 / MicroPython mit DHT22
+   import json
+   import time
+
+   import dht
+   import network
+   import ntptime
+   from machine import Pin
+   from umqtt.simple import MQTTClient
+
+   WIFI_SSID = "Wokwi-GUEST"  # im Simulator; echte Hardware: dein WLAN
+   WIFI_PASSWORD = ""
+   BROKER = "test.mosquitto.org"  # echte Hardware: IP deines Rechners mit dem mqtt-Container
+   HALL = "hall-3"
+   TOPIC = "northpole/workshop/%s/temperature" % HALL
+   CLIENT_ID = "thermo-" + HALL
+
+   sensor = dht.DHT22(Pin(15))
+
+
+   def connect_wifi():
+       wlan = network.WLAN(network.STA_IF)
+       wlan.active(True)
+       wlan.connect(WIFI_SSID, WIFI_PASSWORD)
+       while not wlan.isconnected():
+           time.sleep(0.2)
+       print("WLAN verbunden:", wlan.ifconfig()[0])
+
+
+   def iso_now():
+       y, mo, d, h, mi, s = time.gmtime()[:6]
+       return "%04d-%02d-%02dT%02d:%02d:%02dZ" % (y, mo, d, h, mi, s)
+
+
+   connect_wifi()
+   ntptime.settime()  # Uhrzeit per NTP holen (UTC)
+   client = MQTTClient(CLIENT_ID, BROKER)
+   client.connect()
+   print("MQTT verbunden mit", BROKER)
+
+   while True:
+       sensor.measure()
+       payload = {
+           "hall": HALL,
+           "celsius": sensor.temperature(),
+           "humidity": sensor.humidity(),
+           "ts": iso_now(),
+       }
+       client.publish(TOPIC, json.dumps(payload))
+       print("->", TOPIC, payload)
+       time.sleep(10)
+   ```
+
+3. **Oder für den Raspberry Pi** als `firmware/thermometer/thermometer.py`, gestartet mit `MQTT_HOST=localhost ~/thermo-venv/bin/python firmware/thermometer/thermometer.py`:
+
+   ```python
+   # Werkstatt-Thermometer – Raspberry Pi mit DS18B20 (1-Wire)
+   import glob
+   import json
+   import os
+   import time
+   from datetime import datetime, timezone
+
+   import paho.mqtt.client as mqtt
+
+   BROKER = os.environ.get("MQTT_HOST", "localhost")
+   HALL = os.environ.get("HALL", "hall-3")
+   TOPIC = f"northpole/workshop/{HALL}/temperature"
+
+
+   def read_celsius() -> float:
+       """Liest den ersten DS18B20 über das 1-Wire-Dateisystem des Kernels."""
+       device = glob.glob("/sys/bus/w1/devices/28-*/w1_slave")[0]
+       with open(device) as f:
+           lines = f.read().splitlines()
+       if not lines[0].endswith("YES"):  # CRC-Prüfung des Sensors fehlgeschlagen
+           raise IOError("Messung fehlerhaft, bitte erneut lesen")
+       return int(lines[1].split("t=")[1]) / 1000
+
+
+   def main():
+       client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"thermo-{HALL}")
+       client.connect(BROKER, 1883)
+       client.loop_start()
+       print("MQTT verbunden mit", BROKER)
+       while True:
+           payload = {
+               "hall": HALL,
+               "celsius": round(read_celsius(), 1),
+               "humidity": None,  # der DS18B20 misst nur Temperatur
+               "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+           }
+           client.publish(TOPIC, json.dumps(payload))
+           print("->", TOPIC, payload)
+           time.sleep(10)
+
+
+   if __name__ == "__main__":
+       main()
+   ```
+
+4. **Beobachten.** Im `mosquitto_sub`-Fenster erscheint alle 10 Sekunden eine Messung. Halte den Sensor in der Hand (oder schiebe in Wokwi den Regler) und sieh zu, wie die Temperatur steigt.
+
+5. **Notieren** in `notes/day-15.md`: eine empfangene Nachricht, eine Erklärung von Publish/Subscribe in eigenen Worten und die Antwort auf die Frage: Was ist der Vorteil gegenüber einem HTTP-POST an die API?
+
+</Steps>
+
 </Level>
 <Level kind="tree">
-_(folgt)_
+
+Die Werkstatt braucht nicht nur einen Sender, sondern auch einen **Wächter**:
+
+1. Thermometer wie in der 🍪-Stufe, aber robust: Sensorfehler (`OSError` beim DHT22, `IOError` beim DS18B20) werden abgefangen und geloggt, statt das Programm zu beenden. Unplausible Werte (z. B. unter −40 °C oder über 60 °C) werden verworfen.
+2. Schreibe `firmware/thermometer/monitor.py` (normales Python mit `paho-mqtt`, läuft auf deinem Rechner), der `northpole/workshop/+/temperature` abonniert und
+   - jede Messung mit Halle und Uhrzeit ausgibt,
+   - einen **Schokoladen-Alarm** 🍫 auf `northpole/workshop/<hall>/alert` publiziert, wenn eine Halle wärmer als 18 °C wird, aber nur **einmal**, bis die Temperatur wieder unter 16 °C fällt (Hysterese, damit es nicht im Sekundentakt Alarm gibt),
+   - die Messungen in `data/temperatures.csv` anhängt (diese Datei in `.gitignore` aufnehmen).
+3. Simuliere eine zweite Halle per `mosquitto_pub` und teste, ob der Monitor beide auseinanderhält.
+4. Dokumentiere in `notes/day-15.md` die Topic-Struktur deiner Werkstatt als Tabelle.
+
 </Level>
 <Level kind="reindeer">
-_(folgt)_
+
+Rudi fliegt bei Wind und Wetter, und das Thermometer soll es auch. Mache die Telemetrie **betriebsfest**:
+
+- **QoS 1** für Messwerte. Begründe in den Notizen, warum nicht QoS 2 und was Duplikate für den Empfänger bedeuten (Idempotenz anhand von `ts`)
+- **Status mit Last Will:** Beim Verbinden setzt das Gerät ein LWT `offline` (retained, QoS 1) auf `northpole/workshop/<hall>/status` und publiziert danach selbst `online` (retained). Prüfe: Strom weg bzw. Prozess hart beenden → der Broker meldet `offline`
+- **Reconnect mit exponentiellem Backoff und Jitter** bei WLAN- oder Broker-Ausfall (z. B. 1 s, 2 s, 4 s … maximal 60 s), ohne dass Messungen den Speicher füllen: Puffere höchstens die letzten 20 Werte und sende sie nach dem Reconnect nach
+- **Absicherung des Brokers:** Benutzer mit Passwort (`mosquitto_passwd`), `allow_anonymous false`, und eine **ACL**, nach der Thermometer nur in ihr eigenes Hallen-Topic schreiben dürfen. Beschreibe, wie du zusätzlich **TLS** (Port 8883) aktivieren würdest und warum Passwörter ohne TLS im Klartext durchs WLAN fliegen
+- Teste das Ausfallverhalten (Broker-Container stoppen und starten) und dokumentiere es in `notes/day-15.md`
+
 </Level>
 </Levels>
 
 <Check day={15}>
-- _(Kriterien folgen)_
+- In `firmware/thermometer/` liegt dein Thermometer-Programm, das auf `northpole/workshop/…/temperature` publiziert
+- `infra/mosquitto/mosquitto.conf` existiert, und deine `compose.yml` enthält den `mqtt`-Service
+- `notes/day-15.md` enthält eine empfangene Nachricht
+- 🎄/🦌: `firmware/thermometer/monitor.py` abonniert die Temperaturen
+- 🦌: das Thermometer setzt einen Last Will (`will_set` bzw. `set_last_will`)
 </Check>
+
+<Bonus>
+- Schau dir mit dem grafischen Client [MQTT Explorer](https://mqtt-explorer.com/) den Topic-Baum deiner Werkstatt an
+- Lass die Lichterkette von gestern auf den Schokoladen-Alarm reagieren: Sie abonniert `…/alert` und blinkt rot
+- Lies nach, was **MQTT 5** gegenüber 3.1.1 verbessert (Reason Codes, Message Expiry, Shared Subscriptions)
+</Bonus>
+
+<Portfolio text="Built IoT telemetry for the platform: ESP32 (MicroPython) and Raspberry Pi sensor nodes publishing JSON measurements over MQTT to a containerised Mosquitto broker, with a hysteresis-based alerting subscriber, QoS 1, retained status with Last Will, reconnect backoff and ACL-secured topics." />

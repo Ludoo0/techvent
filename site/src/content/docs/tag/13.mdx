@@ -1,54 +1,194 @@
 ---
 title: "Subnetze & Firewalls"
-description: "Subnetting, VLANs und Regeln: der Netzplan der Werkstatt."
+description: CIDR, Subnetting, VLANs und Firewalls. Du planst das Netz der Werkstatt, trennst die Container in isolierte Netze und sperrst Krampus aus.
 techvent:
   day: 13
   area: network
   summary: "Subnetting, VLANs und Regeln: der Netzplan der Werkstatt."
   duration: 30
-  platformPiece: "Netzplan + isolierte Docker-Netzwerke"
+  platformPiece: "Netzplan (notes/day-13.md) + isolierte Docker-Netze in compose.yml"
   prerequisites: [3, 9]
   options: []
-  status: draft
+  status: ready
 ---
 
 import Briefing from '~/components/lesson/Briefing.astro';
 import Levels from '~/components/lesson/Levels.astro';
 import Level from '~/components/lesson/Level.astro';
-import Choice from '~/components/lesson/Choice.astro';
 import Check from '~/components/lesson/Check.astro';
 import Bonus from '~/components/lesson/Bonus.astro';
 import Portfolio from '~/components/lesson/Portfolio.astro';
-import { TabItem, Aside } from '@astrojs/starlight/components';
+import Term from '~/components/lesson/Term.astro';
+import { Aside, Steps } from '@astrojs/starlight/components';
 
 <Briefing from="Krampus">
-Subnetting, VLANs und Regeln: der Netzplan der Werkstatt.
+Hehehe. Ich hab mich gestern ins WLAN der Spielzeughalle eingeschlichen. Das Passwort stand auf der Kaffeemaschine. Und weißt du, was das Beste ist? Von dort komme ich an **alles** heran: die Lichterkette, die Wunschzettel-Datenbank, sogar an den Schlitten-Server. Ein Netz für alle, keine Türen, keine Wächter.
+
+Bis Heiligabend habe ich jeden Wunsch in „Rute“ umgeschrieben. Es sei denn … nein. Das schafft ihr Wichtel nie. 😈
 </Briefing>
 
-<Aside type="caution" title="In Arbeit">
-Dieses Türchen wird gerade noch gebaut. Die Wichtel hämmern schon. 🔨
-</Aside>
+## 🧠 Konzept: Netze aufteilen und bewachen
 
-## 🧠 Konzept
+Krampus hat einen klassischen Fehler gefunden: ein **flaches Netz**. Jedes Gerät kann mit jedem reden. Wer *ein* Gerät übernimmt, hat alle. Die Gegenmittel heißen **Segmentierung** (Netz in Zonen aufteilen) und **Firewalls** (an den Grenzen kontrollieren, wer mit wem reden darf).
 
-_(folgt)_
+### CIDR: Netze und ihre Größe
 
-## 🛠️ Mission: Netzplan + isolierte Docker-Netzwerke
+An [Türchen 3](../03/) hast du IP-Adressen kennengelernt. Eine IPv4-Adresse hat 32 Bit. Die <Term tip="Classless Inter-Domain Routing: die Schreibweise Adresse/Präfixlänge, z. B. 10.24.0.0/16.">CIDR-Schreibweise</Term> `10.24.0.0/16` sagt: Die ersten **16 Bit** sind der **Netzanteil** (für alle Geräte im Netz gleich), die restlichen 16 Bit der **Hostanteil**.
 
+```text
+10.24.0.0/16   →   00001010.00011000 | 00000000.00000000
+                   └── Netz (16 Bit) ┘ └─ Hosts (16 Bit) ─┘
+Netzmaske: 255.255.0.0      Adressen: 2^16 = 65 536
+```
 
+Faustregeln für jedes Subnetz:
+- **Anzahl Adressen** = 2^(32 − Präfix)
+- Die **erste** Adresse ist die Netzadresse, die **letzte** die Broadcast-Adresse. Beide sind nicht für Geräte nutzbar, also **nutzbare Hosts = Adressen − 2**
+
+| Präfix | Netzmaske | Adressen | Nutzbare Hosts |
+|---|---|---|---|
+| `/16` | 255.255.0.0 | 65 536 | 65 534 |
+| `/24` | 255.255.255.0 | 256 | 254 |
+| `/26` | 255.255.255.192 | 64 | 62 |
+| `/28` | 255.255.255.240 | 16 | 14 |
+| `/30` | 255.255.255.252 | 4 | 2 |
+
+### Durchgerechnet: das Netz der Werkstatt
+
+Der Nordpol hat `10.24.0.0/16` (die 24 für Heiligabend). Wir vergeben pro **Zone** ein `/24`:
+
+| Zone | Netz | Wofür |
+|---|---|---|
+| Admin | `10.24.10.0/24` | Rechner der IT-Wichtel |
+| Server | `10.24.20.0/24` | API, Datenbank, MQTT-Broker |
+| IoT | `10.24.30.0/24` | Lichterketten, Thermometer |
+| Gäste | `10.24.99.0/24` | Besucher-WLAN, nur Internet |
+
+Das IoT-Netz teilen wir weiter auf, **eine Halle pro Subnetz**. Ein `/24` in vier gleiche Teile ergibt `/26` (2 Bit mehr Netzanteil → 2² = 4 Subnetze à 64 Adressen):
+
+| Halle | Subnetz | Erster Host | Letzter Host | Broadcast |
+|---|---|---|---|---|
+| hall-1 | `10.24.30.0/26` | .1 | .62 | .63 |
+| hall-2 | `10.24.30.64/26` | .65 | .126 | .127 |
+| hall-3 | `10.24.30.128/26` | .129 | .190 | .191 |
+| hall-4 | `10.24.30.192/26` | .193 | .254 | .255 |
+
+### VLANs: getrennte Netze auf demselben Kabel
+
+Für jede Zone eigene Switches und Kabel zu verlegen wäre teuer. Ein <Term tip="Virtual LAN: Der Switch markiert Pakete mit einer VLAN-ID (IEEE 802.1Q) und trennt so mehrere logische Netze auf derselben Hardware.">VLAN</Term> trennt Netze logisch: Der Switch markiert jedes Paket mit einer **VLAN-ID** (z. B. 30 für IoT), und Geräte in verschiedenen VLANs sehen sich nicht, als steckten sie in verschiedenen Switches. Reden dürfen die Zonen nur über einen **Router bzw. eine Firewall**, und genau dort setzen wir die Regeln.
+
+### Firewalls: Default Deny
+
+Eine Firewall entscheidet anhand von **Regeln** (Quelle, Ziel, Protokoll, Port), ob ein Paket durchdarf. Zwei Prinzipien machen den Unterschied:
+
+- **Default Deny:** Alles ist verboten, was nicht ausdrücklich erlaubt ist. Die umgekehrte „Blacklist“ vergisst immer etwas.
+- **Stateful:** Die Firewall merkt sich Verbindungen (*Connection Tracking*). Antworten auf eine erlaubte Anfrage dürfen automatisch zurück, ohne eigene Regel.
+
+```text
+ IoT (hall-3)  ──MQTT 1883──▶  Server     ✅ erlaubt
+ Gäste         ──jeder Port─▶  Server     ❌ Default Deny
+ Admin         ──SSH 22─────▶  Server     ✅ erlaubt
+ IoT           ──SSH 22─────▶  Server     ❌ Default Deny
+```
+
+## 🛠️ Mission: Krampus aussperren
+
+Du arbeitest heute mit der `compose.yml` aus [Türchen 9](../09/) und schreibst deinen Netzplan in `notes/day-13.md`.
 
 <Levels>
 <Level kind="cookie">
-_(folgt)_
+
+<Steps>
+
+1. **Rechnen üben.** Übertrage die Tabellen aus dem Konzept in `notes/day-13.md` und beantworte: Wie viele Geräte passen in ein `/26`? In welchem Hallen-Subnetz liegt `10.24.30.150`? Prüfe deine Antworten mit Python:
+
+   ```python
+   import ipaddress
+   net = ipaddress.ip_network("10.24.30.128/26")
+   print(net.num_addresses, net.broadcast_address)
+   print(ipaddress.ip_address("10.24.30.150") in net)
+   ```
+
+2. **Netze in Docker trennen.** Erweitere deine `compose.yml` um zwei Netze. Beide liegen in der Server-Zone `10.24.20.0/24`, die wir in zwei `/25` teilen. `frontend` ist von außen erreichbar, `backend` ist `internal` und kommt weder ins Internet noch ist es von außen erreichbar:
+
+   ```yaml
+   services:
+     api:
+       # … wie an Türchen 9 …
+       networks: [frontend, backend]
+
+   networks:
+     frontend:
+       ipam:
+         config: [{ subnet: 10.24.20.0/25 }]
+     backend:
+       internal: true
+       ipam:
+         config: [{ subnet: 10.24.20.128/25 }]
+   ```
+
+3. **Einen Eindringling simulieren.** Füge zwei Test-Container hinzu: `krampus` hängt nur im `frontend`, `vault` (unser „Datenbank-Server“) nur im `backend`:
+
+   ```yaml
+     krampus:
+       image: alpine:3.20
+       command: sleep infinity
+       networks: [frontend]
+     vault:
+       image: nginx:alpine
+       networks: [backend]
+   ```
+
+4. **Testen.** Starte alles mit `docker compose up -d` und probiere:
+
+   ```bash
+   docker compose exec krampus wget -qO- -T 3 http://vault   # ❌ Krampus kommt nicht ran
+   docker compose exec api     wget -qO- -T 3 http://vault   # ✅ die API schon
+   docker compose exec vault   wget -qO- -T 3 http://example.com  # ❌ kein Internet im backend
+   ```
+
+   <Aside type="note">Hat dein API-Image kein `wget`? Dann nimm `python -c "import urllib.request; print(urllib.request.urlopen('http://vault').status)"`.</Aside>
+
+5. **Notieren.** Halte in `notes/day-13.md` fest, welcher Test was ergab und **warum**.
+
+</Steps>
+
 </Level>
 <Level kind="tree">
-_(folgt)_
+
+Entwirf das Werkstatt-Netz selbstständig und setze den Server-Teil mit Docker um:
+
+1. **Netzplan** in `notes/day-13.md`: Zonen, VLAN-IDs, Subnetze aus `10.24.0.0/16` und Hallen-Subnetze. Die Werkstatt plant eine Halle 5 mit 100 Geräten: Welches Präfix braucht sie, und wo im Adressraum legst du sie an, ohne die anderen zu überlappen?
+2. **Kommunikationsmatrix:** Tabelle *Quelle → Ziel → Port → erlaubt?* für alle Zonen (Admin, Server, IoT, Gäste, Internet). Default Deny.
+3. **Umsetzung in `compose.yml`:** Netze `frontend` und `backend` (internal) mit festen Subnetzen aus deinem Plan, die API in beiden, Datenbank/Broker-Platzhalter nur im `backend`. Nur die API veröffentlicht einen Port nach außen.
+4. **Nachweis:** Prüfe mit `docker network inspect` die Subnetze und mit Test-Containern alle Zeilen deiner Matrix, die Docker abbilden kann. Dokumentiere die Ergebnisse.
+5. **Mermaid-Diagramm** deines Netzes in den Notizen (GitHub rendert ```` ```mermaid ````-Blöcke direkt).
+
 </Level>
 <Level kind="reindeer">
-_(folgt)_
+
+Docker-Netze sind ein Anfang. Krampus kommt aber auch über den **Host**. Härte den Schlitten-Server (Linux-VM, WSL2 oder Raspberry Pi aus [Türchen 11](../11/)) mit einer echten Firewall:
+
+- Schreibe ein **nftables**-Regelwerk `infra/firewall/workshop.nft`: `policy drop` für `input` und `forward`, Loopback und `ct state established,related` erlaubt, ICMP rate-limited, **SSH nur aus dem Admin-Netz**, Port 8000 für die API, **MQTT (1883) nur aus dem IoT-Netz**, Logging verworfener Pakete mit Rate-Limit. Nutze `define` für die Netze.
+- Syntax prüfen ohne dich auszusperren: `sudo nft -c -f infra/firewall/workshop.nft`. Lade es erst, wenn du einen zweiten Zugang hast (lokale Konsole), oder verwende einen „Dead Man's Switch“ (`sleep 120 && nft flush ruleset &` vor dem Laden)
+- **Teste jede Regel** von einem anderen Rechner bzw. Container aus (`nc -vz <server> 22`, `nc -vz <server> 1883`) und dokumentiere erwartetes und tatsächliches Ergebnis in `notes/day-13.md`
+- Alternativ mit `ufw` (Ubuntu): gleiche Regeln, dann `sudo ufw show added` dokumentieren. Erkläre, warum Docker veröffentlichte Ports an `ufw` vorbei öffnet und wie man das löst (`DOCKER-USER`-Chain)
+- IPv6 nicht vergessen: Gilt dein Regelwerk auch dort (Tabelle `inet`)?
+
 </Level>
 </Levels>
 
 <Check day={13}>
-- _(Kriterien folgen)_
+- `notes/day-13.md` enthält deinen Netzplan mit Subnetzen in CIDR-Schreibweise (z. B. `10.24.30.0/26`)
+- Deine `compose.yml` definiert ein Netz mit `internal: true`
+- 🎄/🦌: die Notizen enthalten eine Kommunikationsmatrix bzw. ein Mermaid-Diagramm
+- 🦌: ein nftables-Regelwerk unter `infra/firewall/` mit `policy drop`
 </Check>
+
+<Bonus>
+- Übe Subnetting mit einem Spiel: [subnetting.net](https://www.subnetting.net/) oder [subnettingpractice.com](https://subnettingpractice.com/)
+- Wie viele `/64`-Subnetze stecken in einem IPv6-`/48`, wie es viele Provider an Kunden vergeben? (Antwort: 65 536. Und jedes davon hat 2⁶⁴ Adressen.)
+- Lies über **Zero Trust**: Warum große Firmen nicht mehr nur auf Netzgrenzen vertrauen, sondern jede einzelne Anfrage authentifizieren
+</Bonus>
+
+<Portfolio text="Designed a segmented network for the platform (CIDR subnetting, VLAN zones, communication matrix), isolated services with internal Docker networks, and hardened the host with a default-deny nftables firewall verified by documented reachability tests." />

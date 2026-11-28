@@ -1,54 +1,171 @@
 ---
-title: "CI/CD mit GitHub Actions"
-description: "Jeder Push wird getestet und gebaut – automatisch."
+title: CI/CD mit GitHub Actions
+description: Workflows, Jobs, Runner und Pipelines. Jeder Push wird automatisch getestet und als Container-Image gebaut, damit kaputter Code nie wieder den Schlitten-Server erreicht.
 techvent:
   day: 10
   area: devops
-  summary: "Jeder Push wird getestet und gebaut – automatisch."
+  summary: Jeder Push wird getestet und gebaut – automatisch.
   duration: 30
-  platformPiece: "CI-Pipeline: Tests + Image-Build"
-  prerequisites: [2, 9]
-  options: []
-  status: draft
+  platformPiece: CI-Pipeline (.github/workflows/ci.yml) mit Tests und Image-Build
+  prerequisites: [2, 8, 9]
+  status: ready
 ---
 
 import Briefing from '~/components/lesson/Briefing.astro';
 import Levels from '~/components/lesson/Levels.astro';
 import Level from '~/components/lesson/Level.astro';
-import Choice from '~/components/lesson/Choice.astro';
 import Check from '~/components/lesson/Check.astro';
 import Bonus from '~/components/lesson/Bonus.astro';
 import Portfolio from '~/components/lesson/Portfolio.astro';
-import { TabItem, Aside } from '@astrojs/starlight/components';
+import Term from '~/components/lesson/Term.astro';
+import { Aside, Steps } from '@astrojs/starlight/components';
 
 <Briefing from="Rudi">
-Jeder Push wird getestet und gebaut – automatisch.
+Freitag, 16:55 Uhr. Bodo pusht „nur eine Kleinigkeit“ und geht ins Wochenende. Samstag, 6:00 Uhr: Die wishlist-api startet nicht mehr. Die Tests hätten den Fehler sofort gefunden, aber **niemand hat sie laufen lassen**.
+
+Ich will das nicht mehr von Menschen abhängig machen. Menschen vergessen Dinge. Maschinen nicht. Ab heute prüft ein Roboter **jeden** Push. Rot heißt: Stopp.
 </Briefing>
 
-<Aside type="caution" title="In Arbeit">
-Dieses Türchen wird gerade noch gebaut. Die Wichtel hämmern schon. 🔨
+## 🧠 Konzept: Continuous Integration & Delivery
+
+**Continuous Integration (CI)** heißt: Alle integrieren ihre Änderungen häufig, und **jede** Änderung wird automatisch gebaut und getestet. Fehler fallen nach Minuten auf statt nach Tagen.
+
+**Continuous Delivery (CD)** geht weiter: Jede Änderung, die die Pipeline besteht, *könnte* sofort ausgeliefert werden. Ein auslieferbares Artefakt, etwa ein Container-Image, liegt bereit. Bei **Continuous Deployment** wird sogar automatisch ausgerollt.
+
+```text
+ git push ─▶ [Checkout] ─▶ [Tests] ─▶ [Image bauen] ─▶ [Registry]
+                             │ rot?
+                             └─▶ ⛔ Stopp: nichts wird ausgeliefert
+```
+
+Das Prinzip dahinter heißt **Shift Left**: Probleme so früh wie möglich finden. Ein Fehler, den der Test im PR findet, kostet Minuten. Derselbe Fehler in Produktion kostet ein Weihnachtsfest.
+
+### GitHub Actions: die Begriffe
+
+| Begriff | Bedeutung |
+|---|---|
+| **Workflow** | Eine YAML-Datei in `.github/workflows/`, die beschreibt, was wann passiert |
+| **Event / Trigger** | Was den Workflow startet: `push`, `pull_request`, `schedule`, manuell … |
+| **Job** | Eine Gruppe von Schritten auf **einer** frischen Maschine. Jobs laufen parallel, außer du verknüpfst sie mit `needs` |
+| **Step** | Ein einzelner Befehl (`run:`) oder eine fertige Action (`uses:`) |
+| **Action** | Wiederverwendbarer Baustein, z. B. `actions/checkout` |
+| **Runner** | Die (virtuelle) Maschine, auf der der Job läuft, z. B. `ubuntu-latest` |
+
+Jeder Job startet auf einer **leeren** Maschine. Darum ist der erste Schritt fast immer `actions/checkout`: Er holt deinen Code. Und darum lohnt sich **Caching**, damit `pip install` nicht jedes Mal alles neu herunterlädt.
+
+<Aside type="tip" title="Du nutzt schon einen Workflow!">
+Erinnerst du dich an den automatischen Fortschrittskalender in deinem README? Das ist `.github/workflows/door-check.yml`, ein GitHub-Actions-Workflow. Schau ihn dir heute mal genauer an.
 </Aside>
 
-## 🧠 Konzept
+### YAML in 30 Sekunden
 
-_(folgt)_
+YAML ist ein Datenformat, in dem **Einrückung Bedeutung hat** (nur Leerzeichen, keine Tabs!). `key: value` sind Zuordnungen, `- item` sind Listen-Einträge. Die meisten Workflow-Fehler sind schlicht falsche Einrückungen.
 
-## 🛠️ Mission: CI-Pipeline: Tests + Image-Build
-
-
+## 🛠️ Mission: Der Roboter, der nie vergisst
 
 <Levels>
 <Level kind="cookie">
-_(folgt)_
+
+<Steps>
+
+1. **Der Workflow.** Lege `.github/workflows/ci.yml` an:
+
+   ```yaml
+   name: CI
+
+   on:
+     push:
+       branches: [main]
+     pull_request:
+
+   jobs:
+     test:
+       runs-on: ubuntu-latest
+       defaults:
+         run:
+           working-directory: wishlist-api
+       steps:
+         - uses: actions/checkout@v4
+
+         - uses: actions/setup-python@v5
+           with:
+             python-version: '3.12'
+             cache: pip
+             cache-dependency-path: wishlist-api/requirements*.txt
+
+         - name: Install dependencies
+           run: pip install -r requirements-dev.txt
+
+         - name: Run tests
+           run: python -m pytest -v
+
+     docker:
+       needs: test
+       runs-on: ubuntu-latest
+       steps:
+         - uses: actions/checkout@v4
+         - name: Build image
+           run: docker build -t wishlist-api:ci ./wishlist-api
+   ```
+
+2. **Push und zuschauen.** Committe und pushe die Datei. Öffne auf GitHub den Tab **Actions**: Dein Workflow läuft! Klick dich in den Job `test` und sieh dir die Ausgabe von pytest an.
+
+3. **Kaputt machen (mit Absicht).** Ändere in einem Branch einen Test so, dass er fehlschlägt, z. B. erwarteten Statuscode `200` → `418`. Pushe und öffne einen Pull Request. Was zeigt der PR unten an? Läuft der Job `docker` überhaupt?
+
+4. **Reparieren.** Setze den Test zurück, pushe erneut und sieh zu, wie aus ❌ ein ✅ wird. Merge den PR.
+
+5. **Badge.** Füge ganz oben in dein `README.md` den Status-Badge ein (ersetze `<user>` und `<repo>`):
+
+   ```markdown
+   ![CI](https://github.com/<user>/<repo>/actions/workflows/ci.yml/badge.svg)
+   ```
+
+   Notiere in `notes/day-10.md`, was `needs: test` bewirkt.
+
+</Steps>
+
 </Level>
 <Level kind="tree">
-_(folgt)_
+
+Schreib die Pipeline selbst:
+
+1. `.github/workflows/ci.yml` mit den Triggern `push` (nur `main`) und `pull_request`
+2. Job `test`: Python 3.12 mit **pip-Cache**, Abhängigkeiten aus `wishlist-api/requirements-dev.txt`, Tests mit `python -m pytest`
+3. Job `docker`: läuft nur, wenn `test` grün ist (`needs`), und baut das Image aus `./wishlist-api`
+4. Teste die Pipeline mit einem PR, der absichtlich einen Test bricht, und einem, der ihn repariert
+5. Status-Badge im README
+
+**Hinweis:** Warum `python -m pytest` statt nur `pytest`? Probier lokal beides im Ordner `wishlist-api/` aus. Der Unterschied hat damit zu tun, welche Ordner Python beim Import durchsucht. Notiere die Erklärung in `notes/day-10.md`.
+
 </Level>
 <Level kind="reindeer">
-_(folgt)_
+
+Rudi will eine Pipeline wie in einem echten Plattform-Team:
+
+- **Matrix:** Tests gegen Python `3.12` und `3.13` mit `fail-fast: false`
+- **Least Privilege:** `permissions: contents: read` global, `packages: write` nur im Docker-Job
+- **Concurrency:** Ein neuer Push auf denselben Branch bricht den alten Lauf ab
+- **Image in die Registry:** Bei Pushes auf `main` baut `docker/build-push-action` das Image und pusht es nach `ghcr.io/<owner>/wishlist-api`, angemeldet mit dem eingebauten `GITHUB_TOKEN` (kein eigenes Secret nötig!). Bei PRs wird nur gebaut, nicht gepusht
+- **Tags** mit `docker/metadata-action`: Commit-SHA immer, `latest` nur auf dem Default-Branch
+- **Build-Cache** über `cache-from/cache-to: type=gha`
+- **Branch-Schutz:** Ergänze dein Ruleset von Türchen 2 um *Require status checks to pass* mit den Test-Jobs
+- Beweis: Zieh das Image aus GHCR und starte es lokal (`docker run -p 8000:8000 ghcr.io/<owner>/wishlist-api:latest`). Bei privaten Packages vorher `docker login ghcr.io`
+
+**Für die Notizen:** Continuous Delivery oder Continuous Deployment: Was hast du gebaut, und was fehlt noch zum anderen?
+
 </Level>
 </Levels>
 
 <Check day={10}>
-- _(Kriterien folgen)_
+- `.github/workflows/ci.yml` existiert und führt pytest aus
+- 🎄/🦌: Der Docker-Job hängt per `needs` vom Test-Job ab, der Workflow läuft auch bei Pull Requests
+- 🦌: Matrix-Build und Push nach `ghcr.io`
 </Check>
+
+<Bonus>
+- Lass [actionlint](https://github.com/rhysd/actionlint) über deine Workflows laufen, ein Linter, der Tippfehler in Actions-YAML findet
+- Füge einen Job hinzu, der deinen Code mit [Ruff](https://docs.astral.sh/ruff/) lintet (`pip install ruff && ruff check .`)
+- Erweitere den Trigger um `schedule` (z. B. täglich), damit auch Sicherheitslücken in Abhängigkeiten auffallen, wenn du gerade nichts änderst
+</Bonus>
+
+<Portfolio text="Built a GitHub Actions CI/CD pipeline with dependency caching, a Python version matrix, least-privilege permissions and automated container image publishing to GitHub Container Registry, enforced via required status checks on the main branch." />

@@ -134,3 +134,8 @@ html[data-tv-locked] :is(.sl-markdown-content, .right-sidebar-panel, starlight-t
 .site-title img {
 	filter: drop-shadow(0 0 8px rgb(245 196 81 / 0.5));
 }
+
+/* ASCII-Diagramme (```text) etwas kleiner, damit sie in die Inhaltsspalte passen */
+.expressive-code pre[data-language='text'] code {
+	font-size: 0.8rem;
+}

@@ -35,9 +35,13 @@ Ab heute gilt: **Alles, was in der Werkstatt entsteht, kommt unter Versionskontr
 Git unterscheidet drei Orte, an denen deine Änderungen leben können:
 
 ```text
- Arbeitsverzeichnis ──git add──▶ Staging Area ──git commit──▶ Repository (.git)
- (was du gerade                  („das kommt in den           (die Historie,
-  bearbeitest)                    nächsten Schnappschuss“)     sicher gespeichert)
+Arbeitsverzeichnis   was du gerade bearbeitest
+        │ git add
+        ▼
+Staging Area         „das kommt in den nächsten Schnappschuss“
+        │ git commit
+        ▼
+Repository (.git)    die Historie, sicher gespeichert
 ```
 
 Die **Staging Area** ist wie ein Paket, das du packst, bevor du es verschickst. Du entscheidest genau, welche Änderungen zusammen in einen Commit gehören.

@@ -33,20 +33,22 @@ Gestern hast du gesehen, wie Pakete ihren Weg finden. Heute geht es um das, was 
 ### Anatomie eines Requests und einer Response
 
 ```http
-GET /v1/forecast?latitude=66.5&longitude=25.73 HTTP/1.1     ← Methode, Pfad, Version
-Host: api.open-meteo.com                                    ← Header: Metadaten
+GET /v1/forecast?latitude=66.5&longitude=25.73 HTTP/1.1
+Host: api.open-meteo.com
 Accept: application/json
 User-Agent: sleigh-weather/1.0
-                                                            ← (leere Zeile, dann optional ein Body)
+
 ```
 
 ```http
-HTTP/1.1 200 OK                                             ← Statuscode
+HTTP/1.1 200 OK
 Content-Type: application/json; charset=utf-8
 Content-Length: 312
 
-{"current": {"temperature_2m": -2.4, "wind_speed_10m": 9.0}}   ← Body
+{"current": {"temperature_2m": -2.4, "wind_speed_10m": 9.0}}
 ```
+
+Die erste Zeile des **Requests** nennt Methode, Pfad und HTTP-Version. Darunter folgen **Header** mit Metadaten, nach einer Leerzeile optional ein **Body**. Die **Response** beginnt mit dem **Statuscode**, dann folgen wieder Header, eine Leerzeile und der Body, hier JSON.
 
 HTTP ist **reiner Text**, nur ein sehr genau geregelter. Darum kannst du ihn mit `curl` lesen und schreiben.
 

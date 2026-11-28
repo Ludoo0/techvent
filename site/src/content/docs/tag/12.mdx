@@ -1,54 +1,250 @@
 ---
 title: "Cloud & Infrastructure as Code"
-description: "Bau-Tag: Infrastruktur als Code mit OpenTofu."
+description: IaaS, PaaS, SaaS, Regionen und geteilte Verantwortung. Am Bau-Tag beschreibst du die Infrastruktur der Werkstatt als Code und lässt sie von OpenTofu bauen.
 techvent:
   day: 12
   area: cloud
   summary: "Bau-Tag: Infrastruktur als Code mit OpenTofu."
   duration: 50
-  platformPiece: "infra/ mit OpenTofu"
+  platformPiece: "infra/tofu/ – Netzwerk, Volume und API-Container als Code"
   prerequisites: [9]
   options: []
-  status: draft
+  status: ready
 ---
 
 import Briefing from '~/components/lesson/Briefing.astro';
 import Levels from '~/components/lesson/Levels.astro';
 import Level from '~/components/lesson/Level.astro';
-import Choice from '~/components/lesson/Choice.astro';
 import Check from '~/components/lesson/Check.astro';
 import Bonus from '~/components/lesson/Bonus.astro';
 import Portfolio from '~/components/lesson/Portfolio.astro';
-import { TabItem, Aside } from '@astrojs/starlight/components';
+import Term from '~/components/lesson/Term.astro';
+import { Aside, Steps } from '@astrojs/starlight/components';
 
 <Briefing from="Frida">
-Bau-Tag: Infrastruktur als Code mit OpenTofu.
+Gestern hat Wichtel Bodo den Schlitten-Server „nur kurz aufgeräumt“. Seitdem fehlt das Netzwerk, der Container heißt `wishlist-api-final-neu`, und niemand weiß mehr, mit welchen Einstellungen er ursprünglich lief. Die Anleitung dazu stand auf einem Post-it. Das Post-it hat ein Rentier gefressen. 🦌
+
+Ich will nie wieder Infrastruktur, die nur in irgendwessen Kopf existiert. Ab heute **beschreiben wir die Werkstatt als Code**. Was im Repo steht, ist die Wahrheit. Den Rest baut eine Maschine.
 </Briefing>
 
-<Aside type="caution" title="In Arbeit">
-Dieses Türchen wird gerade noch gebaut. Die Wichtel hämmern schon. 🔨
+## 🧠 Konzept: Cloud und Infrastructure as Code
+
+### Was „die Cloud“ eigentlich ist
+
+Die Cloud ist kein Nebel: Es sind **Rechenzentren anderer Leute**, deren Ressourcen du per API mietest, minutengenau abgerechnet und in Sekunden bereitgestellt. Je nachdem, wie viel dir der Anbieter abnimmt, unterscheidet man drei Modelle:
+
+| Modell | Du mietest … | Du kümmerst dich um … | Beispiele | Nordpol-Vergleich |
+|---|---|---|---|---|
+| **IaaS** (Infrastructure) | virtuelle Server, Netze, Speicher | Betriebssystem, Updates, Laufzeit, App | AWS EC2, Hetzner Cloud, Azure VMs | Leere Werkhalle mieten |
+| **PaaS** (Platform) | eine fertige Laufzeitumgebung | nur deine App und deine Daten | Heroku, Cloud Run, Dokploy | Halle mit Werkbänken und Werkzeug |
+| **SaaS** (Software) | eine fertige Anwendung | nur deine Nutzung und Daten | Gmail, GitHub, Notion | Geschenke fertig bestellen |
+
+### Regionen und Verfügbarkeitszonen
+
+Cloud-Anbieter betreiben **Regionen** (z. B. `eu-central-1` in Frankfurt). Jede Region besteht aus mehreren **Availability Zones (AZs)**: getrennte Rechenzentren mit eigener Strom- und Netzanbindung, ein paar Kilometer voneinander entfernt. Wer seine Anwendung auf mehrere AZs verteilt, übersteht den Ausfall eines ganzen Rechenzentrums. Die Wahl der Region entscheidet außerdem über **Latenz** (Nähe zu den Nutzern) und **Datenschutz** (EU-Region für DSGVO).
+
+### Geteilte Verantwortung
+
+Das <Term tip="Shared Responsibility Model: Der Anbieter sichert die Cloud, du sicherst, was du IN der Cloud betreibst.">Shared Responsibility Model</Term> ist der wichtigste Satz der Cloud-Sicherheit: **Der Anbieter ist für die Sicherheit *der* Cloud verantwortlich, du für die Sicherheit *in* der Cloud.** Bei IaaS gehören dir also Betriebssystem-Updates, Firewall-Regeln und Zugangsdaten. Ein offener Datenbank-Port ist nie die Schuld von AWS.
+
+### Infrastructure as Code (IaC)
+
+Bisher hast du Infrastruktur **imperativ** gebaut, Befehl für Befehl: `docker network create …`, `docker run …`. Das Ergebnis hängt davon ab, was vorher schon da war, und niemand kann es zuverlässig wiederholen.
+
+IaC dreht das um: Du beschreibst **deklarativ**, *welchen Zustand* du haben willst, und ein Werkzeug findet heraus, *welche Schritte* dafür nötig sind.
+
+```text
+  Code (*.tf)        State                 Realität
+  "Soll-Zustand"     "Was ich gebaut habe"  "Was wirklich läuft"
+        │                  │                      │
+        └──────────┬───────┴──────────────────────┘
+                   ▼
+        tofu plan  → Unterschiede finden ("+ anlegen, ~ ändern, - löschen")
+        tofu apply → Unterschiede beseitigen
+```
+
+[OpenTofu](https://opentofu.org/) ist das quelloffene Werkzeug dafür (ein Fork von Terraform, gleiche Sprache **HCL**). Es spricht über **Provider** mit fast allem: AWS, Azure, Hetzner, Kubernetes, GitHub, und lokal mit Docker. Genau das nutzen wir heute: **echtes IaC, ohne Cloud-Konto und ohne Kosten.**
+
+Der <Term tip="Datei (terraform.tfstate), in der OpenTofu speichert, welche echten Ressourcen zu welchem Code-Block gehören.">State</Term> ist das Gedächtnis von OpenTofu. Er enthält oft sensible Daten und gehört **nicht** in Git. Im Team liegt er in einem gemeinsamen, gesperrten Speicher (Remote State).
+
+## 🛠️ Mission: Die Werkstatt als Code
+
+Voraussetzungen: [OpenTofu installieren](https://opentofu.org/docs/intro/install/) (`tofu version`), Docker läuft, und das Image `wishlist-api:latest` aus [Türchen 9](../09/) existiert (`docker images wishlist-api`).
+
+<Aside type="caution" title="Windows">
+OpenTofu muss wissen, wo dein Docker-Daemon lauscht. Unter Linux und macOS ist das `unix:///var/run/docker.sock` (Default unten). Unter Windows legst du in `infra/tofu/` eine Datei `terraform.tfvars` an:
+
+```hcl
+docker_host = "npipe:////./pipe/docker_engine"
+```
 </Aside>
-
-## 🧠 Konzept
-
-_(folgt)_
-
-## 🛠️ Mission: infra/ mit OpenTofu
-
-
 
 <Levels>
 <Level kind="cookie">
-_(folgt)_
+
+<Steps>
+
+1. **Ordner anlegen:** `infra/tofu/` in deiner Werkstatt.
+
+2. **Provider festlegen** in `infra/tofu/versions.tf`:
+
+   ```hcl
+   terraform {
+     required_version = ">= 1.6"
+     required_providers {
+       docker = {
+         source  = "kreuzwerker/docker"
+         version = "~> 3.0"
+       }
+     }
+   }
+
+   provider "docker" {
+     host = var.docker_host
+   }
+   ```
+
+3. **Variablen** in `infra/tofu/variables.tf`:
+
+   ```hcl
+   variable "docker_host" {
+     description = "Docker daemon address"
+     type        = string
+     default     = "unix:///var/run/docker.sock"
+   }
+
+   variable "api_image" {
+     description = "Image of the wishlist API (built on door 9)"
+     type        = string
+     default     = "wishlist-api:latest"
+   }
+
+   variable "api_port" {
+     description = "Port on the host"
+     type        = number
+     default     = 8000
+   }
+   ```
+
+4. **Die Infrastruktur** in `infra/tofu/main.tf`: ein Netzwerk, ein Volume für die SQLite-Datenbank und der API-Container.
+
+   ```hcl
+   resource "docker_network" "workshop" {
+     name = "northpole"
+   }
+
+   resource "docker_volume" "wishlist_data" {
+     name = "wishlist-data"
+   }
+
+   resource "docker_container" "api" {
+     name  = "wishlist-api"
+     image = var.api_image
+
+     ports {
+       internal = 8000
+       external = var.api_port
+     }
+
+     networks_advanced {
+       name = docker_network.workshop.id
+     }
+
+     volumes {
+       volume_name    = docker_volume.wishlist_data.name
+       container_path = "/data"
+     }
+
+     env = ["WISHLIST_DB=/data/wishlist.db"]
+   }
+   ```
+
+   Fällt dir auf, dass `docker_network.workshop.id` auf eine andere Ressource zeigt? Daraus baut OpenTofu einen **Abhängigkeitsgraphen**: erst das Netz, dann der Container.
+
+5. **Ausgabe** in `infra/tofu/outputs.tf`:
+
+   ```hcl
+   output "api_url" {
+     value = "http://localhost:${var.api_port}"
+   }
+   ```
+
+6. **Bauen lassen.** Stoppe vorher einen eventuell noch laufenden Container aus Türchen 9 (`docker compose down`), damit Port 8000 frei ist:
+
+   ```bash
+   cd infra/tofu
+   tofu init      # lädt den Docker-Provider herunter
+   tofu plan      # zeigt: Plan: 3 to add, 0 to change, 0 to destroy
+   tofu apply     # fragt nach "yes" und baut alles
+   ```
+
+   Öffne http://localhost:8000/docs, die API läuft!
+
+7. **Die Magie testen.** Lösche den Container „aus Versehen“, so wie Bodo:
+
+   ```bash
+   docker rm -f wishlist-api
+   tofu plan      # OpenTofu bemerkt die Abweichung: 1 to add
+   tofu apply     # und stellt den Soll-Zustand wieder her
+   ```
+
+8. **Aufräumen und sichern.** `tofu destroy` entfernt alles wieder. Ergänze deine `.gitignore` (im Werkstatt-Template ist das schon drin) und committe nur den Code:
+
+   ```text
+   .terraform/
+   *.tfstate
+   *.tfstate.*
+   ```
+
+   Die Datei `.terraform.lock.hcl` hält die Provider-Version fest. Viele Teams committen sie, damit alle exakt dieselbe Version nutzen.
+
+</Steps>
+
 </Level>
 <Level kind="tree">
-_(folgt)_
+
+Baue die Konfiguration aus der 🍪-Stufe selbst auf, mit den Code-Schnipseln nur als Nachschlagewerk, und erweitere sie:
+
+1. **Variablen-Validierung:** `api_port` darf nur zwischen 1024 und 65535 liegen. Teste mit `tofu plan -var api_port=80`, dass OpenTofu ablehnt.
+
+   ```hcl
+   validation {
+     condition     = var.api_port >= 1024 && var.api_port <= 65535
+     error_message = "api_port must be between 1024 and 65535."
+   }
+   ```
+
+2. **Labels** für alle Ressourcen (`project = "north-pole-platform"`, `managed_by = "opentofu"`), über `locals` zentral definiert.
+3. **Drift erkennen:** Ändere etwas von Hand (Container stoppen, löschen, Netz entfernen) und beobachte mit `tofu plan`, was OpenTofu erkennt und was nicht.
+4. **Formatierung und Prüfung:** `tofu fmt -recursive` und `tofu validate` laufen ohne Meldungen durch.
+5. Beantworte in `notes/day-12.md`: Was steht im State (`tofu state list`, `tofu state show docker_container.api`)? Warum gehört er nicht in Git? Welches Cloud-Modell (IaaS/PaaS/SaaS) wäre für die Wishlist-API am sinnvollsten, und warum?
+
 </Level>
 <Level kind="reindeer">
-_(folgt)_
+
+Rudi will die Werkstatt in mehreren Varianten: eine für die Entwicklung, eine „Staging“ zum Testen vor Heiligabend.
+
+- **Modul:** Lagere Netz, Volume und Container in ein Modul `infra/tofu/modules/wishlist-stack/` aus (`variables.tf`, `main.tf`, `outputs.tf`). Das Root-Modul ruft es zweimal auf (`dev` auf Port 8000, `staging` auf 8001), mit getrennten Netzen und Volumes
+- **Validierung** für alle Eingaben (Port-Bereich, Name nur `[a-z-]`), `sensitive = true` für alles, was ein Geheimnis sein könnte
+- **CI:** Ein Workflow `.github/workflows/tofu.yml`, der bei Änderungen in `infra/tofu/**` `tofu fmt -check -recursive`, `tofu init -backend=false` und `tofu validate` ausführt ([`opentofu/setup-opentofu`](https://github.com/opentofu/setup-opentofu))
+- **Remote State (Konzept):** Beschreibe in `notes/day-12.md`, wie du den State im Team ablegen würdest (z. B. S3-kompatibler Bucket mit Locking oder ein HTTP-Backend) und warum State-Locking wichtig ist. Bonus: Aktiviere die [State-Verschlüsselung](https://opentofu.org/docs/language/state/encryption/), ein Feature, das OpenTofu Terraform voraus hat
+
+**Constraint:** Kein Cloud-Konto nötig. Wer eines hat (z. B. ein Free Tier), kann zusätzlich einen Provider wie `hcloud` oder `aws` ausprobieren. Dann aber unbedingt `tofu destroy` am Ende und Budget-Alarm vorher setzen!
+
 </Level>
 </Levels>
 
 <Check day={12}>
-- _(Kriterien folgen)_
+- `infra/tofu/` enthält eine OpenTofu-Konfiguration (`*.tf`) mit dem Docker-Provider
+- Kein State im Repo (`*.tfstate` ist ignoriert)
+- 🎄/🦌: `variables.tf` enthält eine `validation`, und `notes/day-12.md` erklärt den State
+- 🦌: ein wiederverwendbares Modul unter `infra/tofu/modules/` und ein Workflow, der `tofu validate` ausführt
 </Check>
+
+<Bonus>
+- Lass dir den Abhängigkeitsgraphen zeichnen: `tofu graph | dot -Tsvg > graph.svg` (braucht [Graphviz](https://graphviz.org/))
+- Vergleiche OpenTofu mit **Ansible** (Konfiguration von Servern) und **Pulumi** (IaC in echten Programmiersprachen). Wann nimmt man was?
+- Importiere eine von Hand erstellte Ressource nachträglich mit einem `import`-Block in den State
+</Bonus>
+
+<Portfolio text="Defined the platform's local infrastructure (network, persistent volume, API container) as code with OpenTofu and the Docker provider, using validated variables, reusable modules, drift detection and CI checks for formatting and validation." />

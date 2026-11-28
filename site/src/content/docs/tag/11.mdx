@@ -1,15 +1,15 @@
 ---
-title: "Linux-Administration"
-description: "Benutzer, Rechte, Prozesse, systemd: Der Schlitten-Server wird eingerichtet."
+title: Linux-Administration
+description: Benutzer, Rechte, Prozesse, Signale und systemd. Der Schlitten-Server wird aufgeräumt, die wishlist-api läuft als eigener Dienst mit minimalen Rechten.
 techvent:
   day: 11
   area: admin
   summary: "Benutzer, Rechte, Prozesse, systemd: Der Schlitten-Server wird eingerichtet."
   duration: 30
-  platformPiece: "Gehärteter Schlitten-Server mit systemd-Service"
-  prerequisites: [1, 9]
+  platformPiece: systemd-Service für die wishlist-api (infra/server/)
+  prerequisites: [1, 5]
   options: [host]
-  status: draft
+  status: ready
 ---
 
 import Briefing from '~/components/lesson/Briefing.astro';
@@ -19,40 +19,237 @@ import Choice from '~/components/lesson/Choice.astro';
 import Check from '~/components/lesson/Check.astro';
 import Bonus from '~/components/lesson/Bonus.astro';
 import Portfolio from '~/components/lesson/Portfolio.astro';
-import { TabItem, Aside } from '@astrojs/starlight/components';
+import Term from '~/components/lesson/Term.astro';
+import { Aside, Steps, TabItem } from '@astrojs/starlight/components';
 
 <Briefing from="Frida">
-Benutzer, Rechte, Prozesse, systemd: Der Schlitten-Server wird eingerichtet.
+Ich habe mir den Schlitten-Server unter meinem Schreibtisch mal genauer angesehen. Alle Wichtel loggen sich als `root` ein, das Passwort ist `rudolph`, und es klebt auf einem Post-it am Monitor. Die wishlist-api läuft in einem Terminalfenster, das niemand schließen darf. Als Bodo es gestern geschlossen hat, war der Nordpol zwei Stunden offline.
+
+Mach daraus einen ordentlichen Server: eigene Benutzer, saubere Rechte, und die API als richtiger **Dienst**, der von selbst startet und wieder aufsteht, wenn er hinfällt.
 </Briefing>
 
-<Aside type="caution" title="In Arbeit">
-Dieses Türchen wird gerade noch gebaut. Die Wichtel hämmern schon. 🔨
-</Aside>
+## 🧠 Konzept: Wie ein Linux-Server tickt
 
-## 🧠 Konzept
+Über 90 % aller Server und praktisch alle Container und Clouds laufen mit Linux. Wer Systeme betreibt, muss vier Dinge verstehen: **Dateien, Benutzer, Rechte, Prozesse**.
 
-_(folgt)_
+### Alles ist eine Datei
 
-## 🛠️ Mission: Gehärteter Schlitten-Server mit systemd-Service
+Linux hat einen einzigen Verzeichnisbaum, der bei `/` beginnt. Die wichtigsten Orte:
+
+| Pfad | Inhalt |
+|---|---|
+| `/etc` | Konfiguration (z. B. `/etc/passwd`, `/etc/ssh/sshd_config`) |
+| `/home/<name>` | Persönliche Dateien der Benutzer |
+| `/opt` | Zusätzlich installierte Anwendungen, z. B. unsere API |
+| `/var/lib` | Daten von Diensten (Datenbanken …) |
+| `/var/log` | Logdateien |
+| `/usr/bin` | Programme |
+| `/proc` | Kein echter Ordner: Live-Infos über laufende Prozesse |
+
+### Benutzer, Gruppen und root
+
+Jeder Prozess läuft im Namen eines **Benutzers**. `root` darf alles, und genau deshalb arbeitet man nie dauerhaft als root. Normale Benutzer holen sich mit `sudo` gezielt Admin-Rechte für **einen** Befehl. Dienste bekommen eigene **System-Benutzer** ohne Login. Das ist das <Term tip="Jeder Benutzer und jeder Prozess bekommt nur die Rechte, die er für seine Aufgabe unbedingt braucht.">Prinzip der minimalen Rechte</Term>: Wird die API gehackt, kann der Angreifer nur, was der Benutzer `wishlist` darf, und der darf fast nichts.
+
+### Dateirechte lesen und setzen
+
+```text
+$ ls -l /opt/wishlist-api
+-rw-r----- 1 root wishlist  812 Dec 11 09:14 requirements.txt
+│└┬┘└┬┘└┬┘   └┬─┘ └──┬───┘
+│ │  │  │     │      └── Gruppe
+│ │  │  │     └── Besitzer
+│ │  │  └── alle anderen (other):  ---  nichts
+│ │  └── Gruppe (group):           r--  lesen
+│ └── Besitzer (user):             rw-  lesen + schreiben
+└── Typ: - Datei, d Verzeichnis, l Link
+```
+
+Jedes Recht hat einen Zahlenwert: **r = 4, w = 2, x = 1**. Pro Spalte wird addiert:
+
+| Oktal | Rechte | typisch für |
+|---|---|---|
+| `644` | `rw-r--r--` | normale Dateien, Konfiguration |
+| `640` | `rw-r-----` | Dateien, die nur eine Gruppe lesen soll |
+| `600` | `rw-------` | Geheimnisse, SSH-Keys |
+| `755` | `rwxr-xr-x` | Programme, Verzeichnisse |
+| `750` | `rwxr-x---` | Verzeichnisse nur für eine Gruppe |
+
+Bei Verzeichnissen heißt `x`: „darf hineinwechseln“. Geändert wird mit `chmod 640 datei` (Rechte) und `chown root:wishlist datei` (Besitzer:Gruppe).
+
+### Prozesse und Signale
+
+Jedes laufende Programm ist ein **Prozess** mit einer Nummer, der **PID**. `ps aux` listet alle auf, `top` bzw. `htop` live. Prozesse kommuniziert man mit **Signalen**:
+
+| Signal | Bedeutung | Befehl |
+|---|---|---|
+| `SIGTERM` (15) | „Bitte beende dich sauber“, der Prozess kann aufräumen | `kill <PID>` |
+| `SIGKILL` (9) | Sofortiger Abbruch durch den Kernel, kein Aufräumen möglich | `kill -9 <PID>` |
+| `SIGINT` (2) | Unterbrechen, das schickt `Strg+C` | – |
+| `SIGHUP` (1) | Oft: „Konfiguration neu laden“ | `kill -HUP <PID>` |
+
+### systemd: der Dienst-Verwalter
+
+**systemd** ist der erste Prozess (PID 1) auf fast allen Linux-Systemen. Er startet Dienste beim Booten, startet sie bei Absturz neu und sammelt ihre Logs im **Journal**. Ein Dienst wird in einer **Unit-Datei** beschrieben, und die wichtigsten Befehle sind:
+
+```bash
+sudo systemctl start|stop|restart|status <dienst>
+# beim Booten starten und sofort starten:
+sudo systemctl enable --now <dienst>
+# Logs live verfolgen:
+journalctl -u <dienst> -f
+```
+
+## 🛠️ Mission: Der Schlitten-Server
+
+Du brauchst ein Linux mit systemd. Wähle deinen Weg:
 
 <Choice kind="host">
-<TabItem label="Linux / VM">_(folgt)_</TabItem>
-<TabItem label="WSL2">_(folgt)_</TabItem>
-<TabItem label="Raspberry Pi">_(folgt)_</TabItem>
+<TabItem label="Linux / VM">
+Ein Linux-Rechner oder eine VM mit Ubuntu oder Debian. Am schnellsten mit [Multipass](https://multipass.run/):
+
+```bash
+multipass launch 24.04 --name schlitten
+multipass shell schlitten
+```
+</TabItem>
+<TabItem label="WSL2">
+Ubuntu in WSL2 unter Windows. Prüfe, ob systemd aktiv ist: `systemctl is-system-running`. Falls nicht, trag in `/etc/wsl.conf` ein:
+
+```ini
+[boot]
+systemd=true
+```
+
+und starte WSL in PowerShell neu: `wsl --shutdown`.
+</TabItem>
+<TabItem label="Raspberry Pi">
+Dein Pi mit **Raspberry Pi OS** (basiert auf Debian, alle Befehle gelten 1:1). Aktiviere SSH im Raspberry Pi Imager und verbinde dich:
+
+```bash
+ssh <dein-user>@raspberrypi.local
+```
+
+Ab jetzt ist dein Pi der echte Schlitten-Server. 🛷
+</TabItem>
 </Choice>
 
 <Levels>
 <Level kind="cookie">
-_(folgt)_
+
+<Steps>
+
+1. **Wer bin ich, und was darf ich?**
+
+   ```bash
+   whoami
+   id
+   ls -l /etc/passwd /etc/shadow
+   ```
+
+   Warum darfst du `/etc/passwd` lesen, aber `/etc/shadow` nicht? Probier `cat /etc/shadow` und danach `sudo cat /etc/shadow`.
+
+2. **Ein Benutzer für die API.** Ein System-Benutzer ohne Login-Shell:
+
+   ```bash
+   # -r: System-User, -d: Home-Verzeichnis, -s: keine Login-Shell
+   sudo useradd -r -d /opt/wishlist-api -s /usr/sbin/nologin wishlist
+   id wishlist
+   ```
+
+3. **Ein Zuhause mit den richtigen Rechten.**
+
+   ```bash
+   sudo mkdir -p /opt/wishlist-api
+   echo "Wunschliste" | sudo tee /opt/wishlist-api/geheim.txt
+   sudo chown -R root:wishlist /opt/wishlist-api
+   sudo chmod 750 /opt/wishlist-api
+   sudo chmod 640 /opt/wishlist-api/geheim.txt
+   ls -l /opt/wishlist-api
+   ```
+
+   Teste: `cat /opt/wishlist-api/geheim.txt` (als du) und `sudo -u wishlist cat /opt/wishlist-api/geheim.txt` (als `wishlist`). Wer darf lesen, und warum?
+
+4. **Prozesse und Signale.**
+
+   ```bash
+   sleep 1000 &
+   ps aux | grep sleep
+   kill <PID>          # SIGTERM
+   ```
+
+   Starte ein zweites `sleep 1000 &` und beende es mit `kill -9`. Siehst du einen Unterschied in der Meldung?
+
+5. **Notizen.** Erkläre in `notes/day-11.md` in eigenen Worten: Was bedeuten `chmod 640` und `chown root:wishlist`? Warum läuft ein Dienst nicht als root? Was ist der Unterschied zwischen `SIGTERM` und `SIGKILL`?
+
+</Steps>
+
 </Level>
 <Level kind="tree">
-_(folgt)_
+
+Mach aus der API einen echten **systemd-Dienst**.
+
+1. Leg den Benutzer `wishlist` an (wie in 🍪 Schritt 2) und installiere die API nach `/opt/wishlist-api`:
+
+   ```bash
+   sudo apt install -y python3-venv git
+   git clone https://github.com/<user>/<repo>.git ~/werkstatt
+   sudo mkdir -p /opt/wishlist-api
+   sudo cp -r ~/werkstatt/wishlist-api/app ~/werkstatt/wishlist-api/requirements.txt /opt/wishlist-api/
+   sudo python3 -m venv /opt/wishlist-api/.venv
+   sudo /opt/wishlist-api/.venv/bin/pip install -r /opt/wishlist-api/requirements.txt
+   sudo chown -R root:wishlist /opt/wishlist-api
+   sudo chmod -R u=rwX,g=rX,o= /opt/wishlist-api
+   ```
+
+   Der Code gehört `root`, die Gruppe `wishlist` darf nur lesen. So kann die API ihren eigenen Code nicht verändern, selbst wenn sie gehackt wird.
+
+2. Schreib die Unit-Datei `infra/server/wishlist-api.service` in deiner Werkstatt. Sie braucht:
+   - `[Unit]`: Beschreibung, Start nach `network-online.target`
+   - `[Service]`: `User=` und `Group=wishlist`, `WorkingDirectory=/opt/wishlist-api`, `Environment=WISHLIST_DB=/var/lib/wishlist-api/wishlist.db`, `ExecStart=` mit dem **vollen Pfad** zu `uvicorn` im venv (Host `127.0.0.1`, Port `8000`), `Restart=on-failure`, `StateDirectory=wishlist-api` (legt `/var/lib/wishlist-api` an und gibt es dem Dienst-Benutzer)
+   - `[Install]`: `WantedBy=multi-user.target`
+
+3. Installieren und starten:
+
+   ```bash
+   sudo install -m 644 ~/werkstatt/infra/server/wishlist-api.service /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now wishlist-api
+   systemctl status wishlist-api
+   curl http://127.0.0.1:8000/health
+   ```
+
+   <Aside type="note">`install -m 644` kopiert und setzt die Rechte in einem Schritt. Unit-Dateien dürfen **nicht** ausführbar sein, sonst warnt systemd.</Aside>
+
+4. **Der Härtetest:** Finde mit `systemctl show -p MainPID --value wishlist-api` die PID und töte den Prozess mit `sudo kill -9 <PID>`. Was passiert? Verfolge es mit `journalctl -u wishlist-api -f`.
+
+5. Notiere in `notes/day-11.md`: Unter welchem Benutzer läuft der Prozess (`ps -o user= -p <PID>`), wer besitzt `/var/lib/wishlist-api`, und was hat `Restart=on-failure` getan?
+
 </Level>
 <Level kind="reindeer">
-_(folgt)_
+
+Erst der Dienst (🎄), dann wird der Schlitten-Server gehärtet, als stünde er im Internet:
+
+- **Dienst-Härtung:** Ergänze die Unit um Sandbox-Optionen wie `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `PrivateDevices`, `ProtectKernel*`, `RestrictAddressFamilies`, `CapabilityBoundingSet=` (leer), `SystemCallFilter=@system-service`. Miss vorher und nachher mit `systemd-analyze security wishlist-api`. Ziel: Exposure **unter 3.0**. Prüfe nach jeder Änderung, ob der Dienst noch startet!
+- **SSH-Härtung:** Lege `infra/server/sshd-hardening.conf` an und installiere sie als Drop-in nach `/etc/ssh/sshd_config.d/`: nur Schlüssel-Login (`PasswordAuthentication no`), kein `root`-Login, `AllowUsers` mit deinem Benutzer. Prüfe die Syntax mit `sudo sshd -t`, **bevor** du SSH neu startest, und lass eine zweite SSH-Sitzung offen, falls du dich aussperrst
+- **Firewall:** `ufw` mit `default deny incoming`, nur SSH erlaubt. Warum muss Port 8000 **nicht** freigegeben werden?
+- **Updates:** `unattended-upgrades` für automatische Sicherheitsupdates einrichten
+- Alle Konfigurationsdateien versioniert unter `infra/server/`
+
+**Für die Notizen:** Welche drei Härtungsmaßnahmen bringen am meisten, und warum? Was bleibt trotz allem ungeschützt?
+
 </Level>
 </Levels>
 
 <Check day={11}>
-- _(Kriterien folgen)_
+- `notes/day-11.md` erklärt Dateirechte (`chmod`/`chown`)
+- 🎄/🦌: `infra/server/wishlist-api.service` mit `User=wishlist` und `ExecStart=`
+- 🦌: Die Unit nutzt Sandbox-Optionen (z. B. `ProtectSystem`), und `infra/server/sshd-hardening.conf` verbietet Passwort-Logins
 </Check>
+
+<Bonus>
+- Lass dir mit `systemd-analyze blame` anzeigen, welcher Dienst den Systemstart am meisten bremst
+- Richte einen **systemd-Timer** ein, der jede Nacht ein Backup der SQLite-Datenbank anlegt (`sqlite3 … ".backup …"`)
+- Probier `htop` und `ncdu` aus, zwei Werkzeuge, die jeder Admin auf dem Server haben will
+</Bonus>
+
+<Portfolio text="Deployed a Python API as a hardened systemd service on Linux, applying least-privilege users and file permissions, systemd sandboxing (exposure score below 3.0), key-only SSH, a default-deny firewall and automatic security updates." />

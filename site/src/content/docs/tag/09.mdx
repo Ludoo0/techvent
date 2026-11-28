@@ -1,54 +1,195 @@
 ---
-title: "Container mit Docker"
-description: "„Läuft bei mir“ war gestern: Die API kommt in den Container."
+title: Container mit Docker
+description: Images, Container, Layer und Volumes. Die wishlist-api kommt in den Container und läuft danach überall gleich, auf deinem Laptop, dem Schlitten-Server und in der Cloud.
 techvent:
   day: 9
   area: devops
   summary: "„Läuft bei mir“ war gestern: Die API kommt in den Container."
   duration: 30
-  platformPiece: "Dockerfile + Compose für die wishlist-api"
-  prerequisites: [8]
-  options: []
-  status: draft
+  platformPiece: Dockerfile + compose.yml für die wishlist-api
+  prerequisites: [5, 7, 8]
+  status: ready
 ---
 
 import Briefing from '~/components/lesson/Briefing.astro';
 import Levels from '~/components/lesson/Levels.astro';
 import Level from '~/components/lesson/Level.astro';
-import Choice from '~/components/lesson/Choice.astro';
 import Check from '~/components/lesson/Check.astro';
 import Bonus from '~/components/lesson/Bonus.astro';
 import Portfolio from '~/components/lesson/Portfolio.astro';
-import { TabItem, Aside } from '@astrojs/starlight/components';
+import Term from '~/components/lesson/Term.astro';
+import { Aside, Steps } from '@astrojs/starlight/components';
 
 <Briefing from="Frida">
-„Läuft bei mir“ war gestern: Die API kommt in den Container.
+Wichtel Bodo wollte gestern deine wishlist-api auf dem Schlitten-Server starten. Ergebnis: `ModuleNotFoundError`, dann die falsche Python-Version, dann fehlte SQLite. Nach drei Stunden sagte er nur: *„Aber bei mir lief es doch!“*
+
+Diesen Satz will ich am Nordpol nie wieder hören. Pack die API so ein, dass sie **überall gleich** läuft, mitsamt Python, Bibliotheken und allem, was sie braucht. Wie ein Geschenk: einpacken, verschicken, auspacken, funktioniert.
 </Briefing>
 
-<Aside type="caution" title="In Arbeit">
-Dieses Türchen wird gerade noch gebaut. Die Wichtel hämmern schon. 🔨
+## 🧠 Konzept: Software in Kisten
+
+Software hängt von ihrer Umgebung ab: Betriebssystem, Python-Version, Bibliotheken, Konfiguration. Unterscheidet sich die Umgebung, unterscheidet sich das Verhalten. Ein **Container** packt die Anwendung **mit** ihrer Umgebung in ein standardisiertes Paket.
+
+### Container vs. virtuelle Maschine
+
+```text
+   Virtuelle Maschinen               Container
+ ┌────────┐ ┌────────┐         ┌────────┐ ┌────────┐
+ │  App A │ │  App B │         │  App A │ │  App B │
+ │ Libs   │ │ Libs   │         │ Libs   │ │ Libs   │
+ │ Gast-OS│ │ Gast-OS│         └────────┘ └────────┘
+ └────────┘ └────────┘         ┌────────────────────┐
+ ┌────────────────────┐        │  Container-Runtime │
+ │     Hypervisor     │        └────────────────────┘
+ └────────────────────┘        ┌────────────────────┐
+ ┌────────────────────┐        │  Host-Betriebssyst.│
+ │  Host-Betriebssyst.│        └────────────────────┘
+ └────────────────────┘
+```
+
+Eine VM simuliert einen ganzen Computer mit eigenem Betriebssystem. Container teilen sich den <Term tip="Der Kern des Betriebssystems: verwaltet Prozesse, Speicher, Dateien und Hardware.">Kernel</Term> des Hosts und sind nur **isolierte Prozesse**. Darum starten sie in Millisekunden statt Minuten und brauchen Megabytes statt Gigabytes.
+
+### Image und Container
+
+| Begriff | Was es ist | Plätzchen-Analogie |
+|---|---|---|
+| **Dockerfile** | Bauanleitung als Text | Das Rezept |
+| **Image** | Fertig gebautes, unveränderliches Paket | Die Ausstechform |
+| **Container** | Laufende Instanz eines Images | Das Plätzchen, beliebig viele aus einer Form |
+| **Registry** | Ablage für Images (Docker Hub, GHCR) | Die Rezeptsammlung im Regal |
+| **Volume** | Speicher, der den Container überlebt | Die Keksdose |
+
+Container sind **wegwerfbar**: Alles, was im Container selbst gespeichert wird, ist beim Löschen weg. Daten, die bleiben sollen, etwa deine SQLite-Datenbank, gehören in ein **Volume**.
+
+### Das Dockerfile und seine Layer
+
+```dockerfile
+# Basis-Image: Debian + Python
+FROM python:3.12-slim
+# Arbeitsverzeichnis im Container
+WORKDIR /app
+# erst nur die Abhängigkeiten installieren …
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+# … dann den Code kopieren
+COPY app ./app
+# Doku: Die App lauscht auf Port 8000
+EXPOSE 8000
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+```
+
+Jede Anweisung erzeugt eine **Schicht** (Layer). Docker merkt sich die Schichten im **Cache**: Hat sich nichts geändert, wird die Schicht wiederverwendet. Deshalb kopieren wir `requirements.txt` **vor** dem Code. Änderst du nur Code, muss `pip install` nicht erneut laufen, und der Build dauert Sekunden statt Minuten.
+
+<Aside type="caution" title="0.0.0.0 statt 127.0.0.1">
+Im Container muss die App auf `0.0.0.0` lauschen, also auf allen Netzwerkschnittstellen. `127.0.0.1` wäre nur *innerhalb* des Containers erreichbar, und von deinem Rechner käme niemand heran.
 </Aside>
 
-## 🧠 Konzept
+### Ports und Compose
 
-_(folgt)_
+`-p 8000:8000` heißt: Port 8000 **auf deinem Rechner** wird an Port 8000 **im Container** weitergeleitet. Sobald mehrere Container zusammenspielen (API, MQTT-Broker, Monitoring), beschreibt man das Ganze in einer **`compose.yml`** statt in langen `docker run`-Befehlen. Ein `docker compose up` startet dann alles.
 
-## 🛠️ Mission: Dockerfile + Compose für die wishlist-api
+## 🛠️ Mission: Die API in den Container
 
-
+Du brauchst [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Windows, macOS) oder die Docker Engine (Linux). Teste mit `docker version`, ob Client **und** Server antworten.
 
 <Levels>
 <Level kind="cookie">
-_(folgt)_
+
+<Steps>
+
+1. **Hallo, Container!**
+
+   ```bash
+   docker run hello-world
+   ```
+
+   Docker lädt das Image aus der Registry, startet einen Container, und der beendet sich nach seiner Begrüßung.
+
+2. **Ein Webserver in 2 Sekunden.**
+
+   ```bash
+   docker run -d --name testserver -p 8080:80 nginx:alpine
+   ```
+
+   Öffne http://localhost:8080. Mit `docker ps` siehst du laufende Container, mit `docker logs testserver` die Zugriffe. Aufräumen: `docker rm -f testserver`.
+
+3. **Das Rezept für die API.** Lege die Datei `wishlist-api/Dockerfile` mit dem Inhalt aus dem Konzept-Abschnitt oben an. Lege daneben eine `.dockerignore` an, damit lokaler Ballast nicht im Image landet:
+
+   ```text
+   .venv/
+   __pycache__/
+   .pytest_cache/
+   *.db
+   .env
+   ```
+
+4. **Bauen und starten.**
+
+   ```bash
+   docker build -t wishlist-api ./wishlist-api
+   docker run -d --name wishlist -p 8000:8000 wishlist-api
+   ```
+
+   Öffne http://localhost:8000/docs: deine API, diesmal aus dem Container. Leg über die Oberfläche einen Wunsch an.
+
+5. **Wegwerfen und staunen.** `docker rm -f wishlist`, dann wieder `docker run …` wie oben. Ist dein Wunsch noch da? Notiere in `notes/day-09.md`, warum nicht, und wie ein **Volume** das lösen würde.
+
+</Steps>
+
 </Level>
 <Level kind="tree">
-_(folgt)_
+
+Mach die API **ein-Befehl-startbar**, mit dauerhaften Daten:
+
+1. Schreib `wishlist-api/Dockerfile` und `.dockerignore` selbst. Achte auf die Layer-Reihenfolge (Abhängigkeiten vor Code).
+2. Lege im Repo-Root eine `compose.yml` an mit einem Service `api`:
+   - Build aus `./wishlist-api`, Image-Name `wishlist-api:latest`, Port `8000:8000`
+   - Umgebungsvariable `WISHLIST_DB=/data/wishlist.db`
+   - ein **benanntes Volume** `wishlist-data` für `/data`
+   - `./data` read-only nach `/seed` gemountet, damit du die Beispieldaten importieren kannst
+3. Starte alles und befülle die Datenbank:
+
+   ```bash
+   docker compose up -d --build
+   docker compose exec api python -m app.seed /seed/wishlist.csv
+   ```
+
+4. Beweise die Persistenz: `docker compose down` und wieder `up -d`. Sind die 500 Wünsche noch da? Und nach `docker compose down -v`?
+5. Miss den Cache-Effekt: Ändere eine Zeile Code und baue neu. Welche Schritte zeigen `CACHED`? Notiere deine Beobachtungen in `notes/day-09.md`.
+
 </Level>
 <Level kind="reindeer">
-_(folgt)_
+
+Rudi will ein Image, das er ohne Bauchschmerzen auf den Schlitten-Server lässt:
+
+- **Multi-Stage-Build:** Stage `builder` installiert die Abhängigkeiten in ein venv (`/opt/venv`), die Runtime-Stage kopiert nur das venv und den Code
+- **Non-Root:** eigener System-User (z. B. UID `10001`), `USER` vor `CMD`. Lege `/data` im Image an und gib es dem User. Benannte Volumes übernehmen beim ersten Start Besitzer und Rechte des Verzeichnisses aus dem Image, sonst kann dein User nicht in die Datenbank schreiben
+- **Healthcheck ohne Zusatz-Tools:** `python:3.12-slim` hat kein `curl`. Nutze `python -c "import urllib.request …"` gegen `/health`
+- `ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1`, exec-Form für `CMD`
+- **Sicherheits-Scan** mit [Trivy](https://trivy.dev/):
+
+  ```bash
+  docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy image --severity HIGH,CRITICAL wishlist-api:latest
+  ```
+
+  (In Git Bash unter Windows: `-v //var/run/docker.sock:/var/run/docker.sock`)
+- `compose.yml` mit `healthcheck`-Status sichtbar in `docker compose ps` und `restart: unless-stopped`
+
+**Für die Notizen:** Vergleiche Größe (`docker images`) und Trivy-Befunde deines Images mit der einfachen Variante. Erkläre, warum die **exec-Form** `CMD ["uvicorn", …]` dafür sorgt, dass `docker stop` die App sauber per `SIGTERM` beendet, und was bei der Shell-Form passieren würde.
+
 </Level>
 </Levels>
 
 <Check day={9}>
-- _(Kriterien folgen)_
+- `wishlist-api/Dockerfile` existiert und baut auf einem Python-Image auf
+- 🎄/🦌: `wishlist-api/.dockerignore` und eine `compose.yml` im Repo-Root mit dem Service `api`
+- 🦌: Das Dockerfile nutzt einen Multi-Stage-Build, einen eigenen `USER` und einen `HEALTHCHECK`
 </Check>
+
+<Bonus>
+- Schau mit `docker history wishlist-api` in die Schichten deines Images. Welche ist die größte?
+- Probier [dive](https://github.com/wagoodman/dive) aus, um Images Schicht für Schicht zu erkunden
+- Was ist der Unterschied zwischen `docker stop` und `docker kill`? Tipp: Es hat mit Signalen zu tun, die kommen an Türchen 11 dran
+</Bonus>
+
+<Portfolio text="Containerised a FastAPI service with Docker using a multi-stage build, non-root user, healthcheck and persistent named volumes, orchestrated with Docker Compose and scanned for vulnerabilities with Trivy." />
