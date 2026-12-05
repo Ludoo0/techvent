@@ -102,7 +102,9 @@ Als „Nordpol“ dient uns heute `github.com`, dort wohnt schließlich deine We
 
 <Steps>
 
-1. **Wer bin ich?** Finde deine **lokale** IP-Adresse heraus. Fängt sie mit `192.168.` oder `10.` an? Dann ist sie privat. Deine **öffentliche** Adresse zeigt dir `curl https://api.ipify.org`. Warum unterscheiden sich die beiden?
+1. **Wer bin ich?** Finde deine **lokale** IP-Adresse heraus. Fängt sie mit `192.168.` oder `10.` an? Dann ist sie privat. Deine **öffentliche** Adresse zeigt dir `curl https://api.ipify.org` (oder `curl https://icanhazip.com`). Warum unterscheiden sich die beiden?
+
+   <Aside type="tip" title="Keine Antwort?">Viele Werbeblocker wie Pi-hole oder AdGuard und manche Schulnetze sperren solche Dienste. Dann bekommst du einen Fehler, und `nslookup api.ipify.org` liefert `0.0.0.0`. Vergleich mit einem öffentlichen Resolver: `nslookup api.ipify.org 1.1.1.1`. Kommt dort eine echte Adresse zurück, hast du gerade einen DNS-Filter entlarvt. Nimm dann den zweiten Dienst.</Aside>
 
 2. **Wo wohnt der Nordpol?** Frag das DNS nach `github.com`. Notiere die IP-Adresse(n) aus der Antwort.
 

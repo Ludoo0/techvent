@@ -142,6 +142,10 @@ Spiel einen echten Team-Workflow durch, inklusive des Moments, vor dem alle Angs
 `git log --oneline --graph --all` zeichnet dir die Branches als Baum. Lass den Befehl nach jedem Schritt laufen und beobachte, was passiert.
 </Aside>
 
+<Aside type="caution" title="Vorsicht beim Squash">
+Der Door-Check zählt die Conventional Commits auf `main`. **Squash and merge** fasst alle Commits deines PRs zu einem einzigen zusammen, dann kommt dort nur noch der PR-Titel an. Nimm für dieses Türchen **Create a merge commit** oder **Rebase and merge**. Wenn du doch squashst, schreib wenigstens den Titel im Conventional-Commits-Format.
+</Aside>
+
 </Level>
 <Level kind="reindeer">
 
@@ -151,6 +155,7 @@ Rudi will, dass `main` **nie wieder kaputtgeht**. Richte die Werkstatt so ein, w
 - **Signierte Commits:** Signiere deine Commits mit einem SSH-Key (`gpg.format ssh`), sodass GitHub sie als *Verified* anzeigt
 - **Git-Hooks:** Lege einen versionierten `pre-commit`-Hook in `.githooks/` an (aktivieren mit `git config core.hooksPath .githooks`), der vor jedem Commit `./techvent check 1` laufen lässt und den Commit bei Fehlern abbricht
 - Alle Commits des Tages im Conventional-Commits-Format, der PR mit Beschreibung
+- **Der Bot muss durch:** Der Door-Check-Workflow pusht den Fortschrittskalender direkt auf `main`, und dein Ruleset wird ihn aussperren. Lass ihn mit einem <Term tip="Ein SSH-Schlüssel, der nur für ein einziges Repo gilt, optional mit Schreibrecht.">Deploy Key</Term> (Secret `DEPLOY_KEY`) und der Bypass-Liste des Rulesets durch, ohne den Schutz für alle anderen aufzuweichen
 
 **Für die Notizen:** Merge, Squash-Merge oder Rebase? Beschreibe in `notes/day-02.md`, welche Strategie du für die Werkstatt wählst und warum, und welche Nachteile du in Kauf nimmst.
 

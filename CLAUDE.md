@@ -80,6 +80,7 @@ Regeln:
 - Tag 6: Die Codewörter stehen nur als Hashes im Checker. Die Rätseldateien liegen in `site/public/files/nikolaus/nikolaus.zip`.
 - Testen: Werkstatt in einen temporären Ordner kopieren, Beispiellösung anlegen, `python techvent.py check N --level reindeer`.
 - End-to-End am 28.11.2026 mit einem Repo aus dem Template getestet: Der Door-Check läuft schon beim Initial-Commit, erkennt erledigte Türchen, der Bot committet den README-Kalender, und `[skip ci]` verhindert Schleifen. Bot-Commits (Autor endet auf `[bot]`) zählen nicht für `min_commits` und `conventional_commits`.
+- Ein Ruleset auf `main` (Tag 2 🦌) sperrt den Bot-Push aus, und das `GITHUB_TOKEN` kann nicht auf die Bypass-Liste. Der Workflow nutzt deshalb optional das Secret `DEPLOY_KEY` (`ssh-key` im Checkout, „Deploy keys“ als Bypass). Schlägt der Push fehl, gibt es nur eine Warnung, der Job bleibt grün. Squash-Merges verlieren die einzelnen Conventional Commits, deshalb gibt Tag 2 🎄 einen Hinweis dazu (Fund aus dem Praxistest am 05.12.2026).
 
 ## Stand (28.11.2026)
 
