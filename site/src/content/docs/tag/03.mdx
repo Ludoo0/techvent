@@ -102,9 +102,9 @@ Als „Nordpol“ dient uns heute `github.com`, dort wohnt schließlich deine We
 
 <Steps>
 
-1. **Wer bin ich?** Finde deine **lokale** IP-Adresse heraus. Fängt sie mit `192.168.` oder `10.` an? Dann ist sie privat. Deine **öffentliche** Adresse zeigt dir `curl https://api.ipify.org` (oder `curl https://icanhazip.com`). Warum unterscheiden sich die beiden?
+1. **Wer bin ich?** Finde deine **lokale** IP-Adresse heraus. Fängt sie mit `192.168.` oder `10.` an? Dann ist sie privat. Deine **öffentliche** Adresse zeigt dir `curl https://api.ipify.org` (oder `curl https://ifconfig.me/ip`). Warum unterscheiden sich die beiden?
 
-   <Aside type="tip" title="Keine Antwort?">Viele Werbeblocker wie Pi-hole oder AdGuard und manche Schulnetze sperren solche Dienste. Dann bekommst du einen Fehler, und `nslookup api.ipify.org` liefert `0.0.0.0`. Vergleich mit einem öffentlichen Resolver: `nslookup api.ipify.org 1.1.1.1`. Kommt dort eine echte Adresse zurück, hast du gerade einen DNS-Filter entlarvt. Nimm dann den zweiten Dienst.</Aside>
+   <Aside type="tip" title="Keine Antwort?">Viele Werbeblocker wie Pi-hole oder AdGuard und manche Schulnetze sperren solche Dienste, oft gleich mehrere davon. Dann bekommst du einen Fehler, und `nslookup api.ipify.org` liefert `0.0.0.0`. Vergleich mit einem öffentlichen Resolver: `nslookup api.ipify.org 1.1.1.1`. Kommt dort eine echte Adresse zurück, hast du gerade einen DNS-Filter entlarvt. Nimm dann den zweiten Dienst.</Aside>
 
 2. **Wo wohnt der Nordpol?** Frag das DNS nach `github.com`. Notiere die IP-Adresse(n) aus der Antwort.
 
@@ -133,11 +133,11 @@ Schreib den „Reiseführer eines Wunschzettels“ in `notes/day-03.md`, mit Bel
 
 Krampus behauptet, man könne einem Wunschzettel unterwegs nicht über die Schulter schauen. Beweise das Gegenteil, mit einem **Paketmitschnitt**:
 
-- Starte [Wireshark](https://www.wireshark.org/) oder `tcpdump` und schneide mit, während du `curl -I http://neverssl.com` (bewusst unverschlüsselt) und `curl -I https://github.com` aufrufst
+- Starte [Wireshark](https://www.wireshark.org/) oder `tcpdump` und schneide mit, während du `curl -I http://neverssl.com` (bewusst unverschlüsselt; antwortet die Seite nicht, nimm `http://example.com`) und `curl -I https://github.com` aufrufst
 - Finde und annotiere in `notes/day-03.md`:
   - die **DNS-Anfrage und -Antwort** (UDP-Port 53): Transaction ID, Record-Typ, TTL
   - den **3-Way-Handshake** (SYN, SYN-ACK, ACK) mit Sequenznummern und daraus berechneter RTT
-  - den Klartext-HTTP-Request bei `neverssl.com`, und was du beim HTTPS-Request **nicht** mehr sehen kannst. Was verrät die **SNI** im TLS-ClientHello trotzdem?
+  - den Klartext-HTTP-Request bei `neverssl.com` bzw. `example.com`, und was du beim HTTPS-Request **nicht** mehr sehen kannst. Was verrät die **SNI** im TLS-ClientHello trotzdem?
   - den Verbindungsabbau (FIN/ACK oder RST)
 - Vergleiche **IPv4 und IPv6**: Erreichst du github.com per IPv6? Wenn nicht, warum nicht?
 - Filter-Ausdrücke dokumentieren, z. B. `dns || tcp.flags.syn == 1`
